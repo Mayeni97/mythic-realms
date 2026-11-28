@@ -1,0 +1,289 @@
+/* Battle screen styles. Plain CSS, desktop size, no animations yet. */
+
+.battle {
+  width: 1200px;
+  margin: 0 auto;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  position: relative;
+}
+
+/* ---------- Board sides ---------- */
+
+.player-side {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px;
+  border-radius: 8px;
+  background: #1d1928;
+}
+
+/* Mirror the top side so both creature rows face the middle bar. */
+.side-top {
+  flex-direction: column;
+}
+.side-bottom {
+  flex-direction: column-reverse;
+}
+
+.side-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.slot-group {
+  display: flex;
+  gap: 8px;
+}
+
+.slot {
+  border: 1px dashed #4a4360;
+  border-radius: 6px;
+  color: #6f6789;
+  font-size: 0.75rem;
+  display: grid;
+  place-items: center;
+}
+
+.creature-slot {
+  width: 150px;
+  height: 210px;
+}
+.creature-slot.filled {
+  border: none;
+}
+
+.trap-slot,
+.environment-slot {
+  width: 80px;
+  height: 50px;
+}
+
+.player-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 200px;
+  padding: 6px 10px;
+  border: 2px solid transparent;
+  border-radius: 6px;
+}
+.player-info.active {
+  border-color: #8a7cc4;
+}
+
+.pile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.75rem;
+}
+
+.card-back {
+  width: 70px;
+  height: 98px;
+  border-radius: 6px;
+  border: 2px solid #8a7cc4;
+  background: repeating-linear-gradient(45deg, #2b2440, #2b2440 6px, #3a3157 6px, #3a3157 12px);
+}
+
+/* ---------- Middle bar, messages, hand ---------- */
+
+.turn-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 24px;
+  padding: 6px;
+  font-weight: 600;
+}
+
+.turn-bar button,
+.victory-box button {
+  font: inherit;
+  padding: 6px 16px;
+  border-radius: 6px;
+  border: none;
+  background: #8a7cc4;
+  color: #14111c;
+  cursor: pointer;
+}
+
+.message-bar {
+  min-height: 1.4em;
+  text-align: center;
+  color: #ff9a8a;
+}
+
+.hand {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* ---------- Card ---------- */
+
+.card {
+  width: 150px;
+  height: 210px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px;
+  border: 4px solid #888;
+  border-radius: 8px;
+  background: #f4efe6;
+  color: #1b1724;
+  font-size: 0.7rem;
+}
+
+.card.clickable {
+  cursor: pointer;
+}
+.card.dimmed {
+  opacity: 0.45;
+}
+
+.card.highlight-ready {
+  box-shadow: 0 0 0 2px #7ee08a;
+}
+.card.highlight-selected {
+  box-shadow: 0 0 0 3px #ffd24a;
+}
+.highlight-target {
+  box-shadow: 0 0 0 3px #ff5a5a;
+  cursor: pointer;
+}
+
+.element-fire { border-color: #d9432f; }
+.element-water { border-color: #2f7fd9; }
+.element-earth { border-color: #8a6a3b; }
+.element-wind { border-color: #5fbf9a; }
+.element-light { border-color: #e6c84a; }
+.element-shadow { border-color: #6b3fa0; }
+
+.card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 4px;
+  font-weight: 700;
+  font-size: 0.75rem;
+}
+
+.card-cost {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: #2f5fd9;
+  color: #fff;
+}
+
+.card-stats {
+  display: flex;
+  justify-content: space-between;
+  font-weight: 600;
+}
+
+.stat-def .def-icon {
+  position: relative;
+  display: inline-block;
+}
+
+/* Broken shield: grey it out and draw a crack across it. */
+.stat-def.cracked {
+  color: #a33;
+}
+.stat-def.cracked .def-icon {
+  filter: grayscale(1);
+}
+.stat-def.cracked .def-icon::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: -2px;
+  bottom: -2px;
+  width: 2px;
+  background: #a33;
+  transform: rotate(25deg);
+}
+
+.card-art {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  border-radius: 4px;
+  background: #ddd5c6;
+}
+
+.art-icon {
+  font-size: 1.8rem;
+}
+
+.evolution-tag {
+  font-size: 0.6rem;
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: #1b1724;
+  color: #f4efe6;
+}
+
+.card-text {
+  margin: 0;
+  min-height: 2.4em;
+  line-height: 1.2em;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.card-type {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  text-transform: capitalize;
+  font-size: 0.65rem;
+}
+
+.rarity-gem {
+  width: 10px;
+  height: 10px;
+  transform: rotate(45deg);
+}
+.rarity-common { background: #9a9a9a; }
+.rarity-uncommon { background: #3fbf5f; }
+.rarity-rare { background: #3f7fff; }
+.rarity-legendary { background: #ff9f1a; }
+.rarity-mythic { background: #e03fbf; }
+
+/* ---------- Victory ---------- */
+
+.victory-overlay {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgba(10, 8, 16, 0.75);
+}
+
+.victory-box {
+  padding: 32px 48px;
+  border-radius: 12px;
+  background: #1d1928;
+  text-align: center;
+}

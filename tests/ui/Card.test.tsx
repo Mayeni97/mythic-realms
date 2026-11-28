@@ -1,0 +1,31 @@
+// @vitest-environment jsdom
+// Component tests for the Card: it shows the right name, cost and stats.
+
+import { cleanup, render, screen } from '@testing-library/react'
+import { afterEach, describe, expect, it } from 'vitest'
+import { getCard } from '../../src/engine'
+import { Card } from '../../src/ui/Card'
+
+afterEach(cleanup)
+
+describe('Card', () => {
+  const drake = getCard('fire-young-fire-drake')
+
+  it('shows the name, mana cost and printed stats', () => {
+    render(<Card card={drake} />)
+
+    expect(screen.getByText(drake.name)).toBeTruthy()
+    expect(screen.getByLabelText('Mana cost').textContent).toBe(String(drake.cost))
+    expect(screen.getByLabelText('HP').textContent).toContain(String(drake.hp))
+    expect(screen.getByLabelText('ATK').textContent).toContain(String(drake.attack))
+    expect(screen.getByLabelText('DEF').textContent).toContain(String(drake.defense))
+  })
+
+  it('shows current HP and a cracked DEF icon once defense hits 0', () => {
+    render(<Card card={drake} hp={1} defense={0} />)
+
+    expect(screen.getByLabelText('HP').textContent).toContain('1')
+    const def = screen.getByLabelText('DEF broken')
+    expect(def.className).toContain('cracked')
+  })
+})

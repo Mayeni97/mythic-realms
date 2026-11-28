@@ -1,0 +1,97 @@
+// One card, laid out as in spec section 8. Used in the hand and in creature slots.
+// It only displays data: whether a card can be clicked is decided by the caller.
+
+import { STARTER_CARDS, type Card as CardData, type Element } from '../engine'
+
+/** Placeholder art icon for each element, until approved art exists. */
+const ELEMENT_ICONS: Record<Element, string> = {
+  Fire: '🔥',
+  Water: '💧',
+  Earth: '⛰️',
+  Wind: '🌪️',
+  Light: '☀️',
+  Shadow: '🌑',
+}
+
+/** How the card is highlighted. 'ready' = can act, 'selected' = chosen attacker, 'target' = can be attacked. */
+export type CardHighlight = 'none' | 'ready' | 'selected' | 'target'
+
+export interface CardProps {
+  card: CardData
+  /** Current HP on the board. Leave out to show the card's printed HP. */
+  hp?: number
+  /** Current defense on the board. Leave out to show the card's printed defense. */
+  defense?: number
+  dimmed?: boolean
+  highlight?: CardHighlight
+  onClick?: () => void
+}
+
+function nameOf(cardId: string): string {
+  return STARTER_CARDS.find((c) => c.id === cardId)?.name ?? cardId
+}
+
+export function Card({ card, hp, defense, dimmed = false, highlight = 'none', onClick }: CardProps) {
+  const currentHp = hp ?? card.hp ?? 0
+  const currentDefense = defense ?? card.defense ?? 0
+  // Only a shield that existed and has been used up counts as broken.
+  const defenseBroken = (card.defense ?? 0) > 0 && currentDefense <= 0
+
+  const classes = [
+    'card',
+    `element-${card.element.toLowerCase()}`,
+    dimmed ? 'dimmed' : '',
+    highlight !== 'none' ? `highlight-${highlight}` : '',
+    onClick ? 'clickable' : '',
+  ]
+
+  return (
+    <article
+      className={classes.filter(Boolean).join(' ')}
+      aria-label={card.name}
+      onClick={onClick}
+      role={onClick ? 'button' : undefined}
+    >
+      <header className="card-top">
+        <span className="card-name">{card.name}</span>
+        <span className="card-cost" aria-label="Mana cost">
+          {card.cost}
+        </span>
+      </header>
+
+      <div className="card-stats">
+        <span className="stat stat-hp" aria-label="HP">
+          ❤️ {currentHp}
+        </span>
+        <span className="stat stat-atk" aria-label="ATK">
+          ⚔️ {card.attack ?? 0}
+        </span>
+        <span
+          className={`stat stat-def${defenseBroken ? ' cracked' : ''}`}
+          aria-label={defenseBroken ? 'DEF broken' : 'DEF'}
+        >
+          <span className="def-icon">🛡️</span> {currentDefense}
+        </span>
+      </div>
+
+      <div className="card-art">
+        <span className="art-icon" aria-hidden="true">
+          {ELEMENT_ICONS[card.element]}
+        </span>
+        {card.evolvesFrom && <span className="evolution-tag">Evolves from {nameOf(card.evolvesFrom)}</span>}
+      </div>
+
+      <p className="card-text">
+        {card.keywords.length > 0 && <strong>{card.keywords.join(', ')}. </strong>}
+        {card.effectText}
+      </p>
+
+      <footer className="card-type">
+        <span>
+          {card.type} · {card.family}
+        </span>
+        <span className={`rarity-gem rarity-${card.rarity.toLowerCase()}`} title={card.rarity} />
+      </footer>
+    </article>
+  )
+}
