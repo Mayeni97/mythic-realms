@@ -3,6 +3,7 @@
 
 import type { PlayerState } from '../engine'
 import { Card, type CardHighlight } from './Card'
+import { clickableProps } from './clickable'
 
 export interface PlayerSideProps {
   player: PlayerState
@@ -45,8 +46,7 @@ export function PlayerSide(props: PlayerSideProps) {
       <div className="side-row support-row">
         <div
           className={infoClasses.filter(Boolean).join(' ')}
-          onClick={props.onPlayerClick}
-          role={props.onPlayerClick ? 'button' : undefined}
+          {...clickableProps(props.onPlayerClick)}
           aria-label={`${label} stats`}
         >
           <strong>{label}</strong>

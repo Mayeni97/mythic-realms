@@ -3,9 +3,10 @@
 
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
-import { STARTER_CARDS } from '../../src/engine'
+import { STARTER_CARDS, getCard } from '../../src/engine'
 import { Battle } from '../../src/ui/Battle'
 import { newBattle } from '../../src/ui/matchSetup'
+import { placeCreature } from '../helpers'
 
 afterEach(cleanup)
 
@@ -34,5 +35,59 @@ describe('Battle', () => {
     fireEvent.click(card)
 
     expect(screen.getByRole('status').textContent).toMatch(/costs \d+ mana/)
+  })
+
+  it('summons a card from the hand with the Enter key', () => {
+    const state = newBattle()
+    const imp = getCard('fire-ember-imp') // costs 1, affordable on turn 1
+    state.players[0].hand.push({ uid: 9999, card: imp })
+    render(<Battle initialState={state} />)
+    const playerOneSide = screen.getByRole('region', { name: 'Player 1' })
+    const before = within(playerOneSide).queryAllByLabelText(imp.name).length
+
+    const handCopies = within(screen.getByLabelText('Hand')).getAllByLabelText(imp.name)
+    fireEvent.keyDown(handCopies[handCopies.length - 1], { key: 'Enter' })
+
+    expect(within(playerOneSide).queryAllByLabelText(imp.name).length).toBe(before + 1)
+  })
+
+  it('attacks the enemy player with the keyboard once an attacker is selected', () => {
+    const state = newBattle()
+    const drake = getCard('fire-young-fire-drake')
+    placeCreature(state, 0, drake)
+    render(<Battle initialState={state} />)
+
+    const enemyPanel = screen.getByLabelText('Player 2 stats')
+    expect(enemyPanel.hasAttribute('tabindex')).toBe(false) // not a target yet
+
+    const attacker = within(screen.getByRole('region', { name: 'Player 1' }))
+      .getAllByRole('button', { name: drake.name })
+      .find((el) => el.closest('.creature-slot'))!
+    fireEvent.keyDown(attacker, { key: 'Enter' })
+    expect(enemyPanel.tabIndex).toBe(0)
+    fireEvent.keyDown(enemyPanel, { key: ' ' })
+
+    const expectedHp = state.settings.startingHp - (drake.attack ?? 0)
+    expect(enemyPanel.textContent).toContain(`HP ${expectedHp}`)
+  })
+
+  it('focuses Play again on victory, makes the board inert, then refocuses End turn', () => {
+    const state = newBattle()
+    state.players[1].hp = 1
+    placeCreature(state, 0, getCard('fire-young-fire-drake'))
+    const { container } = render(<Battle initialState={state} />)
+
+    fireEvent.click(container.querySelector('.creature-slot .card')!)
+    fireEvent.click(screen.getByLabelText('Player 2 stats'))
+
+    const playAgain = screen.getByRole('button', { name: 'Play again' })
+    expect(screen.getByRole('dialog', { name: 'Player 1 wins!' }).getAttribute('aria-modal')).toBe('true')
+    expect(document.activeElement).toBe(playAgain)
+    expect(container.querySelector('.board')!.hasAttribute('inert')).toBe(true)
+
+    fireEvent.click(playAgain)
+
+    expect(container.querySelector('.board')!.hasAttribute('inert')).toBe(false)
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'End turn' }))
   })
 })

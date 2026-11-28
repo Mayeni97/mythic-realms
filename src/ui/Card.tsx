@@ -2,6 +2,7 @@
 // It only displays data: whether a card can be clicked is decided by the caller.
 
 import { STARTER_CARDS, type Card as CardData, type Element } from '../engine'
+import { clickableProps } from './clickable'
 
 /** Placeholder art icon for each element, until approved art exists. */
 const ELEMENT_ICONS: Record<Element, string> = {
@@ -49,8 +50,7 @@ export function Card({ card, hp, defense, dimmed = false, highlight = 'none', on
     <article
       className={classes.filter(Boolean).join(' ')}
       aria-label={card.name}
-      onClick={onClick}
-      role={onClick ? 'button' : undefined}
+      {...clickableProps(onClick)}
     >
       <header className="card-top">
         <span className="card-name">{card.name}</span>

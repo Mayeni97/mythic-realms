@@ -4,10 +4,21 @@
   width: 1200px;
   margin: 0 auto;
   padding: 12px;
+  position: relative;
+}
+
+.board {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  position: relative;
+}
+
+/* Visible keyboard focus for cards and the player target panel. */
+[role='button']:focus-visible,
+.turn-bar button:focus-visible,
+.victory-box button:focus-visible {
+  outline: 3px solid #ffd24a;
+  outline-offset: 2px;
 }
 
 /* ---------- Board sides ---------- */

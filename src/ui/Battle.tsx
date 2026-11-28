@@ -2,7 +2,7 @@
 // No game rules live here: legality comes from getLegalActions, and every move
 // goes through applyAction. Engine errors are shown as a short message.
 
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   applyAction,
   getLegalActions,
@@ -35,6 +35,16 @@ export function Battle({ initialState }: BattleProps) {
   const [state, setState] = useState<MatchState>(() => initialState ?? newBattle())
   const [attackerUid, setAttackerUid] = useState<number | null>(null)
   const [message, setMessage] = useState<string | null>(null)
+  const endTurnRef = useRef<HTMLButtonElement>(null)
+  const wasOver = useRef(false)
+
+  const gameOver = state.winner !== null
+
+  // After Play again, the board is no longer inert: move focus back into it.
+  useEffect(() => {
+    if (wasOver.current && !gameOver) endTurnRef.current?.focus()
+    wasOver.current = gameOver
+  }, [gameOver])
 
   const legal = getLegalActions(state)
   const playableUids = new Set(legal.flatMap((a) => (a.type === 'summon' ? [a.cardUid] : [])))
@@ -106,19 +116,27 @@ export function Battle({ initialState }: BattleProps) {
 
   return (
     <main className="battle">
-      {renderSide(1, 'top')}
-      <TurnBar turn={state.turn} activeLabel={PLAYER_LABELS[active]} onEndTurn={() => run({ type: 'endTurn' })} />
-      {renderSide(0, 'bottom')}
+      {/* While the victory popup is open, the board can't be clicked or reached with Tab. */}
+      <div className="board" inert={gameOver}>
+        {renderSide(1, 'top')}
+        <TurnBar
+          turn={state.turn}
+          activeLabel={PLAYER_LABELS[active]}
+          onEndTurn={() => run({ type: 'endTurn' })}
+          endTurnRef={endTurnRef}
+        />
+        {renderSide(0, 'bottom')}
 
-      <div className="message-bar" role="status">
-        {message}
+        <div className="message-bar" role="status">
+          {message}
+        </div>
+
+        <Hand
+          cards={state.players[active].hand}
+          playableUids={playableUids}
+          onPlay={(uid) => run({ type: 'summon', cardUid: uid })}
+        />
       </div>
-
-      <Hand
-        cards={state.players[active].hand}
-        playableUids={playableUids}
-        onPlay={(uid) => run({ type: 'summon', cardUid: uid })}
-      />
 
       {state.winner !== null && <VictoryScreen winnerLabel={PLAYER_LABELS[state.winner]} onPlayAgain={playAgain} />}
     </main>

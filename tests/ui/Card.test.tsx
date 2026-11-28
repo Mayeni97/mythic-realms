@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 // Component tests for the Card: it shows the right name, cost and stats.
 
-import { cleanup, render, screen } from '@testing-library/react'
-import { afterEach, describe, expect, it } from 'vitest'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { getCard } from '../../src/engine'
 import { Card } from '../../src/ui/Card'
 
@@ -27,5 +27,23 @@ describe('Card', () => {
     expect(screen.getByLabelText('HP').textContent).toContain('1')
     const def = screen.getByLabelText('DEF broken')
     expect(def.className).toContain('cracked')
+  })
+
+  it('can be reached with Tab and pressed with Enter or Space when clickable', () => {
+    const onClick = vi.fn()
+    render(<Card card={drake} onClick={onClick} />)
+    const card = screen.getByRole('button', { name: drake.name })
+
+    expect(card.tabIndex).toBe(0)
+    fireEvent.keyDown(card, { key: 'Enter' })
+    fireEvent.keyDown(card, { key: ' ' })
+    fireEvent.keyDown(card, { key: 'a' })
+    expect(onClick).toHaveBeenCalledTimes(2)
+  })
+
+  it('is not focusable when it has no click handler', () => {
+    render(<Card card={drake} />)
+    expect(screen.queryByRole('button')).toBeNull()
+    expect(screen.getByLabelText(drake.name).hasAttribute('tabindex')).toBe(false)
   })
 })
