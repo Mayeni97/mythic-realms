@@ -1,0 +1,138 @@
+// CPU opponent: legal moves only, always ends its turn, never loops,
+// deterministic, and seeded CPU vs CPU matches all finish.
+
+import { describe, expect, it } from 'vitest'
+import {
+  chooseAction,
+  getCard,
+  getLegalActions,
+  playCpuAction,
+  type Action,
+  type MatchState,
+} from '../src/engine'
+import { newBattle } from '../src/ui/matchSetup'
+import { giveToHand, newMatch, placeCreature } from './helpers'
+
+/** Far more moves than any turn can need: 5 summons + 5 attacks + end turn. */
+const MAX_MOVES_PER_TURN = 50
+const MAX_TURNS = 300
+
+function isLegal(state: MatchState, action: Action): boolean {
+  return getLegalActions(state).some((a) => JSON.stringify(a) === JSON.stringify(action))
+}
+
+/** Let the CPU play the active player's whole turn. Returns the state and every move made. */
+function playCpuTurn(start: MatchState): { state: MatchState; moves: Action[] } {
+  let state = start
+  const moves: Action[] = []
+  const player = state.activePlayer
+  while (state.activePlayer === player && state.phase !== 'gameOver') {
+    if (moves.length >= MAX_MOVES_PER_TURN) throw new Error('CPU is stuck in a loop')
+    expect(isLegal(state, chooseAction(state).action)).toBe(true)
+    const { action, result } = playCpuAction(state)
+    if (!result.ok) throw new Error(`CPU made an illegal move: ${result.error.message}`)
+    moves.push(action)
+    state = result.state
+  }
+  return { state, moves }
+}
+
+/** CPU vs CPU until someone wins. Returns the final state and the full move list. */
+function playCpuMatch(seed: number): { state: MatchState; moves: Action[] } {
+  let state = newBattle(seed)
+  const moves: Action[] = []
+  while (state.phase !== 'gameOver') {
+    if (state.turn > MAX_TURNS) throw new Error(`Seed ${seed} did not finish in ${MAX_TURNS} turns`)
+    const turn = playCpuTurn(state)
+    state = turn.state
+    moves.push(...turn.moves)
+  }
+  return { state, moves }
+}
+
+describe('CPU choices', () => {
+  it('summons the most expensive creature it can afford', () => {
+    const state = newMatch()
+    state.players[0].hand = []
+    state.players[0].mana = 3
+    giveToHand(state, 0, getCard('fire-ember-imp')) // cost 1
+    const drakeUid = giveToHand(state, 0, getCard('fire-young-fire-drake')) // cost 2
+
+    expect(chooseAction(state).action).toEqual({ type: 'summon', cardUid: drakeUid })
+  })
+
+  it('attacks the enemy player when no enemy creature dies in one hit', () => {
+    const state = newMatch()
+    state.players[0].hand = []
+    const attacker = placeCreature(state, 0, getCard('fire-ember-imp')) // 1 ATK
+    placeCreature(state, 1, getCard('fire-young-fire-drake')) // 3 HP, 1 DEF
+
+    expect(chooseAction(state).action).toEqual({
+      type: 'attack',
+      attackerUid: attacker,
+      target: { kind: 'player' },
+    })
+  })
+
+  it('attacks an enemy creature it can destroy in one hit', () => {
+    const state = newMatch()
+    state.players[0].hand = []
+    const attacker = placeCreature(state, 0, getCard('fire-young-fire-drake')) // 3 ATK
+    const victim = placeCreature(state, 1, getCard('fire-ember-imp')) // 2 HP, 0 DEF
+
+    expect(chooseAction(state).action).toEqual({
+      type: 'attack',
+      attackerUid: attacker,
+      target: { kind: 'creature', uid: victim },
+    })
+  })
+
+  it('ends its turn when nothing else is legal', () => {
+    const state = newMatch()
+    state.players[0].hand = []
+    expect(chooseAction(state).action).toEqual({ type: 'endTurn' })
+  })
+
+  it('uses the seeded generator to break ties, without changing the input state', () => {
+    const state = newMatch()
+    state.players[0].hand = []
+    state.players[0].mana = 1
+    giveToHand(state, 0, getCard('fire-ember-imp'))
+    giveToHand(state, 0, getCard('fire-ember-imp'))
+    const before = state.rngState
+
+    const choice = chooseAction(state)
+    expect(choice.rngState).not.toBe(before)
+    expect(state.rngState).toBe(before)
+
+    const { result } = playCpuAction(state)
+    expect(result.ok && result.state.rngState).toBe(choice.rngState)
+  })
+})
+
+describe('CPU turns and matches', () => {
+  it('only picks legal moves and always ends its turn', () => {
+    let state = newBattle()
+    for (let turn = 0; turn < 20 && state.phase !== 'gameOver'; turn++) {
+      const before = state.activePlayer
+      const result = playCpuTurn(state)
+      state = result.state
+      if (state.phase !== 'gameOver') {
+        expect(result.moves[result.moves.length - 1]).toEqual({ type: 'endTurn' })
+        expect(state.activePlayer).not.toBe(before)
+      }
+    }
+  })
+
+  it('plays the same game every time for the same seed', () => {
+    expect(playCpuMatch(7).moves).toEqual(playCpuMatch(7).moves)
+  })
+
+  it('finishes 50 seeded CPU vs CPU matches, each with a winner', () => {
+    for (let seed = 1; seed <= 50; seed++) {
+      const { state } = playCpuMatch(seed)
+      expect(state.phase).toBe('gameOver')
+      expect(state.winner === 0 || state.winner === 1).toBe(true)
+    }
+  })
+})

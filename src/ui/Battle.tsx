@@ -1,17 +1,20 @@
 // The battle screen. Holds the match state and turns clicks into engine actions.
-// No game rules live here: legality comes from getLegalActions, and every move
-// goes through applyAction. Engine errors are shown as a short message.
+// No game rules live here: legality comes from getLegalActions, every player
+// move goes through applyAction, and the CPU's moves come from playCpuAction.
+// Engine errors are shown as a short message.
 
 import { useEffect, useRef, useState } from 'react'
 import {
   applyAction,
   getLegalActions,
+  playCpuAction,
   type Action,
   type AttackTarget,
   type MatchState,
   type PlayerIndex,
 } from '../engine'
 import type { CardHighlight } from './Card'
+import { describeCpuMove } from './cpuLog'
 import { Hand } from './Hand'
 import { newBattle } from './matchSetup'
 import { PlayerSide } from './PlayerSide'
@@ -19,7 +22,13 @@ import { TurnBar } from './TurnBar'
 import { VictoryScreen } from './VictoryScreen'
 import './battle.css'
 
-const PLAYER_LABELS: Record<PlayerIndex, string> = { 0: 'Player 1', 1: 'Player 2' }
+/** The person plays the bottom side; the CPU plays the top side. */
+const HUMAN: PlayerIndex = 0
+const CPU: PlayerIndex = 1
+const PLAYER_LABELS: Record<PlayerIndex, string> = { 0: 'Player', 1: 'CPU' }
+
+/** Pause between CPU moves, so the player can follow what it does. */
+export const CPU_DELAY_MS = 800
 
 function sameTarget(a: AttackTarget, b: AttackTarget): boolean {
   if (a.kind === 'player' || b.kind === 'player') return a.kind === b.kind
@@ -29,24 +38,50 @@ function sameTarget(a: AttackTarget, b: AttackTarget): boolean {
 export interface BattleProps {
   /** Starting state, mainly for tests. Defaults to the seeded starter match. */
   initialState?: MatchState
+  /** Pause between CPU moves in milliseconds. Tests set this to 0. */
+  cpuDelayMs?: number
 }
 
-export function Battle({ initialState }: BattleProps) {
+export function Battle({ initialState, cpuDelayMs = CPU_DELAY_MS }: BattleProps) {
   const [state, setState] = useState<MatchState>(() => initialState ?? newBattle())
   const [attackerUid, setAttackerUid] = useState<number | null>(null)
   const [message, setMessage] = useState<string | null>(null)
+  const [cpuLog, setCpuLog] = useState<string>('')
   const endTurnRef = useRef<HTMLButtonElement>(null)
-  const wasOver = useRef(false)
+  const wasLocked = useRef(false)
 
   const gameOver = state.winner !== null
+  const cpuTurn = state.activePlayer === CPU && !gameOver
+  /** The board is locked during the CPU's turn and under the victory popup. */
+  const locked = gameOver || cpuTurn
 
-  // After Play again, the board is no longer inert: move focus back into it.
+  // When the board unlocks (your turn again, or Play again), move focus back to End turn.
   useEffect(() => {
-    if (wasOver.current && !gameOver) endTurnRef.current?.focus()
-    wasOver.current = gameOver
-  }, [gameOver])
+    if (wasLocked.current && !locked) endTurnRef.current?.focus()
+    wasLocked.current = locked
+  }, [locked])
 
-  const legal = getLegalActions(state)
+  // CPU turn: make one move after a short pause. The new state re-runs this
+  // effect, so the CPU keeps going until it ends its turn.
+  useEffect(() => {
+    if (!cpuTurn) return
+    const timer = setTimeout(() => {
+      const { action, result } = playCpuAction(state)
+      if (result.ok) {
+        setState(result.state)
+        setCpuLog(describeCpuMove(state, action))
+        return
+      }
+      // Should never happen, but never leave the game stuck on the CPU's turn.
+      setMessage(`CPU error: ${result.error.message}`)
+      const fallback = applyAction(state, { type: 'endTurn' })
+      if (fallback.ok) setState(fallback.state)
+    }, cpuDelayMs)
+    return () => clearTimeout(timer)
+  }, [state, cpuTurn, cpuDelayMs])
+
+  // Only the player's own options are highlighted; nothing is during the CPU's turn.
+  const legal = cpuTurn ? [] : getLegalActions(state)
   const playableUids = new Set(legal.flatMap((a) => (a.type === 'summon' ? [a.cardUid] : [])))
   const readyAttackers = new Set(legal.flatMap((a) => (a.type === 'attack' ? [a.attackerUid] : [])))
   const legalTargets = legal.flatMap((a) =>
@@ -54,10 +89,8 @@ export function Battle({ initialState }: BattleProps) {
   )
   const isLegalTarget = (target: AttackTarget) => legalTargets.some((t) => sameTarget(t, target))
 
-  const active = state.activePlayer
-  const enemy: PlayerIndex = active === 0 ? 1 : 0
-
   function run(action: Action) {
+    if (locked) return // the CPU is playing, or the match is over
     const result = applyAction(state, action)
     setAttackerUid(null)
     if (result.ok) {
@@ -73,7 +106,8 @@ export function Battle({ initialState }: BattleProps) {
   }
 
   function handleCreatureClick(owner: PlayerIndex, uid: number) {
-    if (owner === active) {
+    if (locked) return
+    if (owner === HUMAN) {
       // Select (or unselect) an attacker. The engine checks it when the attack is made.
       setAttackerUid(attackerUid === uid ? null : uid)
       setMessage(null)
@@ -83,7 +117,7 @@ export function Battle({ initialState }: BattleProps) {
   }
 
   function highlightFor(owner: PlayerIndex, uid: number): CardHighlight {
-    if (owner === active) {
+    if (owner === HUMAN) {
       if (uid === attackerUid) return 'selected'
       return readyAttackers.has(uid) ? 'ready' : 'none'
     }
@@ -91,13 +125,13 @@ export function Battle({ initialState }: BattleProps) {
   }
 
   function renderSide(index: PlayerIndex, position: 'top' | 'bottom') {
-    const isEnemy = index === enemy
+    const isEnemy = index === CPU
     return (
       <PlayerSide
         player={state.players[index]}
         label={PLAYER_LABELS[index]}
         position={position}
-        isActive={index === active}
+        isActive={index === state.activePlayer}
         maxCreatures={state.settings.maxCreatures}
         maxTraps={state.settings.maxTraps}
         creatureHighlight={(uid) => highlightFor(index, uid)}
@@ -112,27 +146,31 @@ export function Battle({ initialState }: BattleProps) {
     setState(newBattle())
     setAttackerUid(null)
     setMessage(null)
+    setCpuLog('')
   }
 
   return (
     <main className="battle">
-      {/* While the victory popup is open, the board can't be clicked or reached with Tab. */}
-      <div className="board" inert={gameOver}>
-        {renderSide(1, 'top')}
+      {/* Locked during the CPU's turn and under the victory popup: no clicks, no Tab. */}
+      <div className="board" inert={locked}>
+        {renderSide(CPU, 'top')}
         <TurnBar
           turn={state.turn}
-          activeLabel={PLAYER_LABELS[active]}
+          activeLabel={PLAYER_LABELS[state.activePlayer]}
           onEndTurn={() => run({ type: 'endTurn' })}
           endTurnRef={endTurnRef}
         />
-        {renderSide(0, 'bottom')}
+        <div className="cpu-log" aria-label="CPU log">
+          {cpuLog}
+        </div>
+        {renderSide(HUMAN, 'bottom')}
 
         <div className="message-bar" role="status">
           {message}
         </div>
 
         <Hand
-          cards={state.players[active].hand}
+          cards={state.players[HUMAN].hand}
           playableUids={playableUids}
           onPlay={(uid) => run({ type: 'summon', cardUid: uid })}
         />

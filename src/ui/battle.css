@@ -126,6 +126,13 @@
   cursor: pointer;
 }
 
+.cpu-log {
+  min-height: 1.4em;
+  text-align: center;
+  font-style: italic;
+  color: #b9b0d6;
+}
+
 .message-bar {
   min-height: 1.4em;
   text-align: center;
