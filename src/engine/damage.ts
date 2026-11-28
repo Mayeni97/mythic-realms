@@ -23,16 +23,22 @@ const bufferRule: DamageRule = (target, amount) => {
   }
 }
 
-/** Subtract mode (alternate, later): defense reduces every hit. Not built yet. */
-const subtractRule: DamageRule = () => {
-  throw new Error("damageMode 'subtract' is not implemented yet")
+/**
+ * One entry per damage mode. null means the mode is planned but not built yet:
+ * subtract mode (defense reduces every hit) arrives after the first playable version.
+ */
+const DAMAGE_RULES: Record<DamageMode, DamageRule | null> = {
+  buffer: bufferRule,
+  subtract: null,
 }
 
-const DAMAGE_RULES: Record<DamageMode, DamageRule> = {
-  buffer: bufferRule,
-  subtract: subtractRule,
+export function isDamageModeSupported(mode: DamageMode): boolean {
+  return DAMAGE_RULES[mode] !== null
 }
 
 export function applyDamage(target: Durability, amount: number, mode: DamageMode): Durability {
-  return DAMAGE_RULES[mode](target, amount)
+  const rule = DAMAGE_RULES[mode]
+  // createMatch rejects unsupported modes, so this only fires if a state was edited by hand.
+  if (!rule) throw new Error(`damageMode '${mode}' is not implemented yet`)
+  return rule(target, amount)
 }

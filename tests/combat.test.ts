@@ -74,14 +74,6 @@ describe('buffer damage', () => {
     current = expectOk(attack(current, attacker, { kind: 'creature', uid: target }))
     expect(creature(current, 1, target)).toBeUndefined() // 3 damage straight to 3 HP
   })
-
-  it('subtract mode is not implemented yet', () => {
-    const state = newMatch()
-    state.settings.damageMode = 'subtract'
-    const attacker = placeCreature(state, 0, SPROUT)
-    const target = placeCreature(state, 1, SPROUT)
-    expect(() => attack(state, attacker, { kind: 'creature', uid: target })).toThrow('not implemented')
-  })
 })
 
 describe('creature death', () => {

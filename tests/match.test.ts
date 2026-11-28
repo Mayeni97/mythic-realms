@@ -29,6 +29,12 @@ describe('createMatch', () => {
     expect(state.winner).toBeNull()
   })
 
+  it('rejects a damage mode the engine cannot apply yet', () => {
+    expect(() => createMatch(mixedDeck(), mixedDeck(), 1, { damageMode: 'subtract' })).toThrow(
+      "damageMode 'subtract' is not implemented yet",
+    )
+  })
+
   it('rejects a deck that is not 40 cards', () => {
     expect(() => createMatch(mixedDeck(39), mixedDeck(), 1)).toThrow('Deck A must have 40 cards')
   })

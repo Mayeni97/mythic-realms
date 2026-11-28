@@ -1,3 +1,4 @@
+import { isDamageModeSupported } from './damage'
 import { shuffle } from './random'
 import { resolveSettings } from './settings'
 import { startTurn } from './turn'
@@ -11,6 +12,12 @@ function toInstances(deck: readonly Card[], firstUid: number): CardInstance[] {
 function assertDeckSize(deck: readonly Card[], settings: Settings, label: string): void {
   if (deck.length !== settings.deckSize) {
     throw new Error(`${label} must have ${settings.deckSize} cards, got ${deck.length}`)
+  }
+}
+
+function assertDamageModeSupported(settings: Settings): void {
+  if (!isDamageModeSupported(settings.damageMode)) {
+    throw new Error(`damageMode '${settings.damageMode}' is not implemented yet`)
   }
 }
 
@@ -40,6 +47,7 @@ export function createMatch(
   settingsOverrides: Partial<Settings> = {},
 ): MatchState {
   const settings = resolveSettings(settingsOverrides)
+  assertDamageModeSupported(settings)
   assertDeckSize(deckA, settings, 'Deck A')
   assertDeckSize(deckB, settings, 'Deck B')
 
