@@ -1,11 +1,8 @@
-// Placeholder screen for Milestone A. The battle UI arrives in Milestone D.
+// Root component: shows the battle screen. A menu and other screens come later.
+import { Battle } from './ui/Battle'
+
 function App() {
-  return (
-    <main className="placeholder">
-      <h1>Mythic Realms</h1>
-      <p>A single player card battler. The realms are still being forged.</p>
-    </main>
-  )
+  return <Battle />
 }
 
 export default App

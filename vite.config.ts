@@ -8,6 +8,8 @@ export default defineConfig({
   // so production builds need that subpath. The dev server stays at '/'.
   base: process.env.GITHUB_ACTIONS ? '/mythic-realms/' : '/',
   test: {
-    include: ['tests/**/*.test.ts', 'src/**/*.test.ts'],
+    // UI tests (.test.tsx) opt into a fake browser with a
+    // `// @vitest-environment jsdom` comment; engine tests run in plain Node.
+    include: ['tests/**/*.test.{ts,tsx}', 'src/**/*.test.{ts,tsx}'],
   },
 })
