@@ -117,6 +117,18 @@ describe('validateCards', () => {
     expect(() => validateCards([goodCard({ keywords: ['Regenerate'] })])).toThrow('is not allowed')
   })
 
+  it('rejects a bad stat on a card that is not a creature', () => {
+    expect(() => validateCards([goodCard({ type: 'spell', hp: 'bad' })])).toThrow('"hp" must be a whole number')
+  })
+
+  it('accepts a card that is not a creature with its stats left out', () => {
+    const card = goodCard({ type: 'spell' })
+    delete card.hp
+    delete card.attack
+    delete card.defense
+    expect(() => validateCards([card])).not.toThrow()
+  })
+
   it('lists every problem at once', () => {
     expect(() => validateCards([goodCard({ element: 'Ice', rarity: 'Epic' })])).toThrow('2 problems')
   })

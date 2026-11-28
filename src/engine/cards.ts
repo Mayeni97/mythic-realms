@@ -97,6 +97,13 @@ function checkCard(raw: RawCard): string[] {
         problems.push(`power ${power} is over the budget of ${budget} for cost ${raw.cost}`)
       }
     }
+  } else {
+    // Other card types may leave stats out, but any stat that is present must be valid.
+    for (const field of ['hp', 'attack', 'defense']) {
+      if (raw[field] !== undefined && !isWholeNumber(raw[field])) {
+        problems.push(`"${field}" must be a whole number of 0 or more, or left out`)
+      }
+    }
   }
 
   return problems
