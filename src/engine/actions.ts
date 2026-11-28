@@ -1,0 +1,188 @@
+// Player actions: summonCreature, attack, endTurn.
+// Each validates the move, then returns a NEW state (the input is never changed).
+
+import { applyDamage } from './damage'
+import { availableMana, opponentOf, passTurn, spendMana } from './turn'
+import type {
+  Action,
+  ActionResult,
+  AttackTarget,
+  CreatureOnBoard,
+  EngineError,
+  ErrorCode,
+  MatchState,
+  PlayerIndex,
+  PlayerState,
+} from './types'
+
+// ---------- Small helpers ----------
+
+function error(code: ErrorCode, message: string): EngineError {
+  return { code, message }
+}
+
+function fail(err: EngineError): ActionResult {
+  return { ok: false, error: err }
+}
+
+function success(state: MatchState): ActionResult {
+  return { ok: true, state }
+}
+
+function findCreature(player: PlayerState, uid: number): CreatureOnBoard | undefined {
+  return player.creatures.find((c) => c.uid === uid)
+}
+
+function gameOverError(state: MatchState): EngineError | null {
+  return state.phase === 'gameOver' ? error('GAME_OVER', 'The match is already over.') : null
+}
+
+// ---------- Summon ----------
+
+export function validateSummon(state: MatchState, cardUid: number): EngineError | null {
+  const over = gameOverError(state)
+  if (over) return over
+
+  const player = state.players[state.activePlayer]
+  const instance = player.hand.find((c) => c.uid === cardUid)
+  if (!instance) return error('CARD_NOT_IN_HAND', `Card ${cardUid} is not in your hand.`)
+
+  const { card } = instance
+  if (card.type !== 'creature') return error('NOT_A_CREATURE', `${card.name} is not a creature.`)
+  if (availableMana(player) < card.cost) {
+    return error(
+      'NOT_ENOUGH_MANA',
+      `${card.name} costs ${card.cost} mana but you have ${availableMana(player)}.`,
+    )
+  }
+  if (player.creatures.length >= state.settings.maxCreatures) {
+    return error('BOARD_FULL', `You already have ${state.settings.maxCreatures} creatures.`)
+  }
+  return null
+}
+
+export function summonCreature(state: MatchState, cardUid: number): ActionResult {
+  const err = validateSummon(state, cardUid)
+  if (err) return fail(err)
+
+  const draft = structuredClone(state)
+  const player = draft.players[draft.activePlayer]
+  const handIndex = player.hand.findIndex((c) => c.uid === cardUid)
+  const [instance] = player.hand.splice(handIndex, 1)
+
+  spendMana(player, instance.card.cost)
+  player.creatures.push({
+    ...instance,
+    currentHp: instance.card.hp ?? 0,
+    currentDefense: instance.card.defense ?? 0,
+    summonedThisTurn: true,
+    exhausted: false,
+    hasAttackedThisTurn: false,
+    equipment: [],
+  })
+  return success(draft)
+}
+
+// ---------- Attack ----------
+
+function canAttackError(attacker: CreatureOnBoard): EngineError | null {
+  const name = attacker.card.name
+  if (attacker.summonedThisTurn && !attacker.card.keywords.includes('Charge')) {
+    return error('SUMMONING_SICKNESS', `${name} was summoned this turn and has no Charge.`)
+  }
+  if (attacker.exhausted) return error('EXHAUSTED', `${name} is exhausted.`)
+  if (attacker.hasAttackedThisTurn) return error('ALREADY_ATTACKED', `${name} already attacked this turn.`)
+  return null
+}
+
+export function validateAttack(
+  state: MatchState,
+  attackerUid: number,
+  target: AttackTarget,
+): EngineError | null {
+  const over = gameOverError(state)
+  if (over) return over
+
+  const attacker = findCreature(state.players[state.activePlayer], attackerUid)
+  if (!attacker) return error('ATTACKER_NOT_FOUND', `You have no creature ${attackerUid}.`)
+
+  const attackerErr = canAttackError(attacker)
+  if (attackerErr) return attackerErr
+
+  const defender = state.players[opponentOf(state.activePlayer)]
+  if (target.kind === 'creature' && !findCreature(defender, target.uid)) {
+    return error('TARGET_NOT_FOUND', `The opponent has no creature ${target.uid}.`)
+  }
+  return null
+}
+
+/** Move a creature (and its equipment) from the board to its owner's graveyard. */
+function destroyCreature(owner: PlayerState, creature: CreatureOnBoard): void {
+  owner.creatures = owner.creatures.filter((c) => c.uid !== creature.uid)
+  owner.graveyard.push({ uid: creature.uid, card: creature.card }, ...creature.equipment)
+}
+
+function damageCreature(draft: MatchState, owner: PlayerState, target: CreatureOnBoard, amount: number): void {
+  const result = applyDamage(
+    { hp: target.currentHp, defense: target.currentDefense },
+    amount,
+    draft.settings.damageMode,
+  )
+  target.currentHp = result.hp
+  target.currentDefense = result.defense
+  if (target.currentHp <= 0) destroyCreature(owner, target)
+}
+
+/** Players have no defense: attack damage goes straight to HP. */
+function damagePlayer(draft: MatchState, playerIndex: PlayerIndex, amount: number): void {
+  const player = draft.players[playerIndex]
+  player.hp = Math.max(0, player.hp - amount)
+  if (player.hp <= 0) {
+    draft.winner = opponentOf(playerIndex)
+    draft.phase = 'gameOver'
+  }
+}
+
+export function attack(state: MatchState, attackerUid: number, target: AttackTarget): ActionResult {
+  const err = validateAttack(state, attackerUid, target)
+  if (err) return fail(err)
+
+  const draft = structuredClone(state)
+  const defenderIndex = opponentOf(draft.activePlayer)
+  const attacker = findCreature(draft.players[draft.activePlayer], attackerUid)!
+  const amount = attacker.card.attack ?? 0
+  attacker.hasAttackedThisTurn = true
+
+  if (target.kind === 'player') {
+    damagePlayer(draft, defenderIndex, amount)
+  } else {
+    const defender = draft.players[defenderIndex]
+    damageCreature(draft, defender, findCreature(defender, target.uid)!, amount)
+  }
+  return success(draft)
+}
+
+// ---------- End turn ----------
+
+export function endTurn(state: MatchState): ActionResult {
+  const over = gameOverError(state)
+  if (over) return fail(over)
+
+  const draft = structuredClone(state)
+  passTurn(draft)
+  return success(draft)
+}
+
+// ---------- Single entry point ----------
+
+/** Apply any Action. Handy for the UI and the CPU, which work with Action objects. */
+export function applyAction(state: MatchState, action: Action): ActionResult {
+  switch (action.type) {
+    case 'summon':
+      return summonCreature(state, action.cardUid)
+    case 'attack':
+      return attack(state, action.attackerUid, action.target)
+    case 'endTurn':
+      return endTurn(state)
+  }
+}
