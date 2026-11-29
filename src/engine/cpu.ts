@@ -1,14 +1,19 @@
 // A simple CPU opponent. It only ever picks from getLegalActions, in this order:
 //   1. Evolve a creature on its board, into the most expensive evolved card it can afford.
 //   2. Cast a spell that would destroy an enemy creature (the most expensive one).
-//   3. Summon the most expensive creature it can afford.
-//   4. If it can't summon anything, cast the most expensive spell it can.
-//   5. Attack with the next creature that can: hit an enemy creature this one
+//   3. Cast a revive spell when it would bring back a creature costing at least
+//      REVIVE_WORTH_COST (the top creature for "top", any creature for "choose").
+//   4. Summon the most expensive creature it can afford.
+//   5. If it can't summon anything, cast the most expensive spell it can
+//      (revive spells only when step 3 allows them).
+//   6. Attach its most expensive equipment to its highest attack creature.
+//   7. Attack with the next creature that can: hit an enemy creature this one
 //      blow would destroy, otherwise the enemy player. Guard and Flying are
 //      respected for free, since getLegalActions only lists allowed targets.
 //      If Guard blocks the player, it hits the weakest allowed creature.
-//   6. If a trap slot is free, set the most expensive trap it can afford.
-//   7. End the turn.
+//   8. If a trap slot is free, set the most expensive trap it can afford.
+//   9. End the turn.
+// For a "choose" revive, it brings back the most expensive creature.
 // When one of its own traps matches an enemy action, it fires the first trap
 // that would cancel the attack or destroy the creature that set it off, and
 // otherwise chooses none.
@@ -21,9 +26,11 @@
 import { applyAction } from './actions'
 import { applyDamage } from './damage'
 import { getLegalActions } from './legalActions'
+import { reviveOptions } from './effects'
 import { nextInt } from './random'
+import { attackOf } from './stats'
 import { opponentOf } from './turn'
-import type { Action, ActionResult, AttackTarget, MatchState, PendingTrap } from './types'
+import type { Action, ActionResult, AttackTarget, Card, MatchState, PendingRevive, PendingTrap } from './types'
 import { viewFor } from './visibility'
 
 /** The move the CPU picked, plus the random generator state to store afterwards. */
@@ -43,8 +50,12 @@ type SummonAction = Extract<Action, { type: 'summon' }>
 type AttackAction = Extract<Action, { type: 'attack' }>
 type SpellAction = Extract<Action, { type: 'castSpell' }>
 type TrapAction = Extract<Action, { type: 'setTrap' }>
+type EquipAction = Extract<Action, { type: 'equip' }>
 /** Actions that play a card from the hand. */
-type HandCardAction = EvolveAction | SummonAction | SpellAction | TrapAction
+type HandCardAction = EvolveAction | SummonAction | SpellAction | TrapAction | EquipAction
+
+/** A revive is only worth casting for a creature costing at least this much. */
+export const REVIVE_WORTH_COST = 3
 
 /** Pick one item. Only a real tie (2 or more items) uses up a random number. */
 function pickOne<T>(items: readonly T[], rngState: number): { item: T; rngState: number } {
@@ -82,7 +93,7 @@ function wouldDestroy(state: MatchState, attackerUid: number, target: AttackTarg
   if (!attacker || !defender) return false
   const after = applyDamage(
     { hp: defender.currentHp, defense: defender.currentDefense },
-    attacker.card.attack ?? 0,
+    attackOf(attacker), // printed attack plus equipment bonuses
     state.settings.damageMode,
   )
   return after.hp <= 0
@@ -118,28 +129,75 @@ function chooseAttack(state: MatchState, attacks: AttackAction[], rngState: numb
  */
 export function chooseAction(state: MatchState): CpuChoice | null {
   if (state.phase === 'gameOver') return null
+  // A revive choice is answered by the caster, first if a trap choice also waits.
+  if (state.pendingRevive) return chooseReviveResponse(state, state.pendingRevive)
   // A trap choice is answered by the defender; everything else by the active player.
   const pending = state.pendingTrap
   if (pending) return { action: chooseTrapResponse(viewFor(state, pending.defender), pending), rngState: state.rngState }
   return chooseTurnAction(viewFor(state, state.activePlayer))
 }
 
+/** Bring back the most expensive creature on offer; ties broken with the seeded generator. */
+function chooseReviveResponse(state: MatchState, pending: PendingRevive): CpuChoice {
+  const graveyard = state.players[pending.chooser].graveyard
+  const costOf = (uid: number) => graveyard.find((c) => c.uid === uid)?.card.cost ?? 0
+  const highest = Math.max(...pending.optionUids.map(costOf))
+  const { item, rngState } = pickOne(pending.optionUids.filter((uid) => costOf(uid) === highest), state.rngState)
+  return { action: { type: 'respondToRevive', cardUid: item }, rngState }
+}
+
+function isReviveSpell(card: Card): boolean {
+  return card.effects.some((e) => e.action === 'revive')
+}
+
 /**
- * Fire the first matching trap that would cancel the attack or destroy the
- * creature that set it off. Each trap is tried on the engine (which returns a
- * copy). Otherwise choose none.
+ * Would this revive spell bring back a creature worth at least REVIVE_WORTH_COST?
+ * "top" looks at the creature it would actually take; "choose" at the best one on offer.
+ */
+function reviveIsWorthIt(state: MatchState, card: Card): boolean {
+  const player = state.players[state.activePlayer]
+  return card.effects.some((effect) => {
+    if (effect.action !== 'revive') return false
+    const options = reviveOptions(player, effect.maxCost ?? null)
+    const candidates = effect.pick === 'top' ? options.slice(-1) : options
+    return candidates.some((c) => c.card.cost >= REVIVE_WORTH_COST)
+  })
+}
+
+/** Attach to the highest attack creature; among equipment for it, the most expensive. */
+function chooseEquip(state: MatchState, equips: EquipAction[], rngState: number): CpuChoice {
+  const creatures = state.players[state.activePlayer].creatures
+  const attackOfTarget = (a: EquipAction) => {
+    const target = creatures.find((c) => c.uid === a.targetUid)
+    return target ? attackOf(target) : 0
+  }
+  const best = Math.max(...equips.map(attackOfTarget))
+  return chooseMostExpensive(state, equips.filter((a) => attackOfTarget(a) === best), rngState)
+}
+
+/**
+ * Fire the first matching trap that does its job, otherwise choose none. Each
+ * trap is tried on the engine (which returns a copy).
+ *   - Attack traps: fire if the attack would be stopped. It is stopped when the
+ *     trap cancels it, or when no creature is left that is still the body that
+ *     declared it (destroyed, or destroyed and revived fresh): the same rule
+ *     finishAttack uses.
+ *   - Summon traps: fire if they would destroy the creature that was summoned.
  */
 function chooseTrapResponse(view: MatchState, pending: PendingTrap): Action {
   const enemy = opponentOf(pending.defender)
-  const onBoard = (state: MatchState) => state.players[enemy].creatures.some((c) => c.uid === pending.triggeringUid)
+  const creatureIn = (state: MatchState) => state.players[enemy].creatures.find((c) => c.uid === pending.triggeringUid)
   // Only a creature that is there now can be destroyed by the trap.
-  const aliveBefore = onBoard(view)
+  const aliveBefore = creatureIn(view) !== undefined
   for (const trapUid of pending.trapUids) {
     const result = applyAction(view, { type: 'respondToTrap', trapUid })
     if (!result.ok) continue
-    const cancelled = result.state.effectLog.some((e) => e.kind === 'effect' && e.action === 'cancelAttack')
-    const destroyed = aliveBefore && !onBoard(result.state)
-    if (cancelled || destroyed) return { type: 'respondToTrap', trapUid }
+    const after = creatureIn(result.state)
+    const works = pending.attack
+      ? result.state.effectLog.some((e) => e.kind === 'effect' && e.action === 'cancelAttack') ||
+        !after?.hasAttackedThisTurn
+      : aliveBefore && after === undefined
+    if (works) return { type: 'respondToTrap', trapUid }
   }
   return { type: 'respondToTrap', trapUid: null }
 }
@@ -152,15 +210,27 @@ function chooseTurnAction(state: MatchState): CpuChoice | null {
   const evolves = legal.filter((a): a is EvolveAction => a.type === 'evolve')
   if (evolves.length > 0) return chooseMostExpensive(state, evolves, state.rngState)
 
-  const spells = legal.filter((a): a is SpellAction => a.type === 'castSpell')
+  const hand = state.players[state.activePlayer].hand
+  const cardOf = (a: SpellAction) => hand.find((c) => c.uid === a.cardUid)!.card
+  // Revive spells are only cast when they would bring back a creature worth having.
+  const spells = legal
+    .filter((a): a is SpellAction => a.type === 'castSpell')
+    .filter((a) => !isReviveSpell(cardOf(a)) || reviveIsWorthIt(state, cardOf(a)))
   const killingSpells = spells.filter((a) => spellWouldDestroy(state, a))
   if (killingSpells.length > 0) return chooseMostExpensive(state, killingSpells, state.rngState)
+
+  const reviveSpells = spells.filter((a) => isReviveSpell(cardOf(a)))
+  if (reviveSpells.length > 0) return chooseMostExpensive(state, reviveSpells, state.rngState)
 
   const summons = legal.filter((a): a is SummonAction => a.type === 'summon')
   if (summons.length > 0) return chooseMostExpensive(state, summons, state.rngState)
 
   // Nothing to summon: use a spell instead.
   if (spells.length > 0) return chooseMostExpensive(state, spells, state.rngState)
+
+  // Equip before attacking, so the bonus helps this turn.
+  const equips = legal.filter((a): a is EquipAction => a.type === 'equip')
+  if (equips.length > 0) return chooseEquip(state, equips, state.rngState)
 
   const attacks = legal.filter((a): a is AttackAction => a.type === 'attack')
   if (attacks.length > 0) return chooseAttack(state, attacks, state.rngState)

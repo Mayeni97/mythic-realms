@@ -38,7 +38,11 @@ const ALLOWED_KEYWORDS: readonly Keyword[] = ['Charge', 'Flying', 'Guard']
 
 const TRIGGERS: readonly EffectTrigger[] = ['onSummon', 'onDeath', 'startOfTurn', 'onCast', 'onEnemyAttack', 'onEnemySummon']
 const TRAP_TRIGGERS: readonly EffectTrigger[] = ['onEnemyAttack', 'onEnemySummon']
-const ACTIONS: readonly EffectAction[] = ['dealDamage', 'heal', 'drawCards', 'restoreDefense', 'cancelAttack']
+const ACTIONS: readonly EffectAction[] = ['dealDamage', 'heal', 'drawCards', 'restoreDefense', 'cancelAttack', 'revive']
+const REVIVE_PICKS = ['top', 'choose'] as const
+/** Equipment effects act for the creature they are attached to, so only these triggers make sense. */
+const EQUIPMENT_TRIGGERS: readonly EffectTrigger[] = ['startOfTurn', 'onDeath']
+const BONUS_FIELDS = ['hpBonus', 'attackBonus', 'defenseBonus'] as const
 const TARGETS: readonly EffectTarget[] = [
   'self',
   'enemyPlayer',
@@ -53,11 +57,16 @@ const ALL_CREATURE_TARGETS: readonly EffectTarget[] = ['allEnemyCreatures', 'all
 
 /** Stopping an attack is worth this many budget points, whatever the amount. */
 export const CANCEL_ATTACK_COST = 3
+/** Reviving the most recent creature in the graveyard. */
+export const REVIVE_TOP_COST = 3
+/** Reviving a creature of the player's choice. */
+export const REVIVE_CHOOSE_COST = 5
 
 /**
  * Budget points one effect costs:
  *   - each point of damage, heal or restore costs 1, each card drawn costs 2,
- *     and cancelling an attack costs CANCEL_ATTACK_COST,
+ *     cancelling an attack costs CANCEL_ATTACK_COST, and a revive costs
+ *     REVIVE_TOP_COST or REVIVE_CHOOSE_COST,
  *   - doubled if it hits all enemy or all friendly creatures,
  *   - doubled if it fires at the start of every turn.
  */
@@ -65,6 +74,7 @@ export function effectCost(effect: CardEffect): number {
   let cost = effect.amount
   if (effect.action === 'drawCards') cost = effect.amount * 2
   if (effect.action === 'cancelAttack') cost = CANCEL_ATTACK_COST
+  if (effect.action === 'revive') cost = effect.pick === 'choose' ? REVIVE_CHOOSE_COST : REVIVE_TOP_COST
   if (ALL_CREATURE_TARGETS.includes(effect.target)) cost *= 2
   if (effect.trigger === 'startOfTurn') cost *= 2
   return cost
@@ -73,7 +83,10 @@ export function effectCost(effect: CardEffect): number {
 /** Spells and traps leave no body on the board, so they get this much extra budget. */
 export const SPELL_BUDGET_BONUS = 1
 
-/** The highest power a card may have, or undefined if no budget is defined for its cost. */
+/**
+ * The highest power a card may have, or undefined if no budget is defined for its cost.
+ * Creatures and equipment use the table; spells and traps get SPELL_BUDGET_BONUS on top.
+ */
 export function budgetFor(card: Pick<Card, 'type' | 'cost'>): number | undefined {
   const budget = POWER_BUDGETS[card.cost]
   if (budget === undefined) return undefined
@@ -81,12 +94,13 @@ export function budgetFor(card: Pick<Card, 'type' | 'cost'>): number | undefined
 }
 
 /**
- * Total power of a card: HP + attack + defense + the cost of its effects.
- * Spells have no stats, so their power is their effect cost only.
+ * Total power of a card: HP + attack + defense + equipment bonuses + the cost of
+ * its effects. Spells and traps have no stats, so their power is their effect cost.
  */
 export function powerOf(card: Card): number {
   const stats = (card.hp ?? 0) + (card.attack ?? 0) + (card.defense ?? 0)
-  return stats + card.effects.reduce((sum, effect) => sum + effectCost(effect), 0)
+  const bonuses = (card.hpBonus ?? 0) + (card.attackBonus ?? 0) + (card.defenseBonus ?? 0)
+  return stats + bonuses + card.effects.reduce((sum, effect) => sum + effectCost(effect), 0)
 }
 
 // ---------- Small checking helpers ----------
@@ -126,6 +140,16 @@ function checkEffect(value: unknown): string[] {
     if (effect.trigger !== 'onEnemyAttack') problems.push('"cancelAttack" needs the "onEnemyAttack" trigger')
     if (effect.target !== 'triggeringCreature') problems.push('"cancelAttack" must target "triggeringCreature"')
     if (effect.amount !== 1) problems.push('"cancelAttack" must have an amount of 1')
+  }
+  if (effect.action === 'revive') {
+    if (!isOneOf(effect.pick, REVIVE_PICKS)) problems.push('"revive" needs "pick" set to "top" or "choose"')
+    if (effect.target !== 'ownerPlayer') problems.push('"revive" must target "ownerPlayer" (it uses their graveyard)')
+    if (effect.amount !== 1) problems.push('"revive" must have an amount of 1')
+    if (effect.maxCost !== undefined && (!isWholeNumber(effect.maxCost) || effect.maxCost === 0)) {
+      problems.push('"maxCost" must be a whole number of 1 or more')
+    }
+  } else if (effect.pick !== undefined || effect.maxCost !== undefined) {
+    problems.push('only "revive" can use "pick" and "maxCost"')
   }
   return problems
 }
@@ -203,6 +227,21 @@ function checkCard(raw: RawCard): string[] {
     if (allEffects.length === 0) problems.push('spells need at least one effect')
     if (effects.some((e) => e.trigger !== 'onCast')) problems.push('spell effects must use the "onCast" trigger')
     if (effects.some((e) => e.target === 'self')) problems.push('spells cannot target "self", since they leave no body')
+  } else if (raw.type === 'equipment') {
+    // Equipment boosts a creature: bonuses and/or effects, but no stats of its own.
+    for (const field of ['hp', 'attack', 'defense']) {
+      if (raw[field] !== undefined) problems.push(`equipment has no "${field}"; use "${field}Bonus"`)
+    }
+    for (const field of BONUS_FIELDS) {
+      if (raw[field] !== undefined && !isWholeNumber(raw[field])) {
+        problems.push(`"${field}" must be a whole number of 0 or more, or left out`)
+      }
+    }
+    const hasBonus = BONUS_FIELDS.some((field) => isWholeNumber(raw[field]) && raw[field] > 0)
+    if (!hasBonus && allEffects.length === 0) problems.push('equipment needs at least one bonus or effect')
+    if (effects.some((e) => !isOneOf(e.trigger, EQUIPMENT_TRIGGERS))) {
+      problems.push('equipment effects must use the "startOfTurn" or "onDeath" trigger')
+    }
   } else if (raw.type === 'trap') {
     // Traps have no body either, and all their effects share one trap trigger: they fire once.
     for (const field of ['hp', 'attack', 'defense']) {
@@ -227,8 +266,20 @@ function checkCard(raw: RawCard): string[] {
   // Trap triggers, triggeringCreature and cancelAttack belong to traps alone, whatever the other type.
   if (raw.type !== 'trap') problems.push(...trapOnlyProblems(effects))
 
-  // Creatures, spells and traps must fit the power budget for their cost (spells and traps get a bonus point).
-  const budgeted = raw.type === 'creature' || raw.type === 'spell' || raw.type === 'trap'
+  // Stat bonuses belong to equipment alone.
+  if (raw.type !== 'equipment') {
+    for (const field of BONUS_FIELDS) {
+      if (raw[field] !== undefined) problems.push(`only equipment can have "${field}"`)
+    }
+  }
+
+  // A "choose" revive pauses the match for a pick, so only a spell may have one, and only one.
+  const chooseRevives = effects.filter((e) => e.action === 'revive' && e.pick === 'choose').length
+  if (chooseRevives > 0 && raw.type !== 'spell') problems.push('only spells can use a "choose" revive')
+  if (chooseRevives > 1) problems.push('a card can have at most one "choose" revive')
+
+  // Creatures, spells, traps and equipment must fit the power budget for their cost (spells and traps get a bonus point).
+  const budgeted = raw.type === 'creature' || raw.type === 'spell' || raw.type === 'trap' || raw.type === 'equipment'
   if (budgeted && statsOk && effectsOk && isWholeNumber(raw.cost)) {
     const card = raw as unknown as Card
     const budget = budgetFor(card)

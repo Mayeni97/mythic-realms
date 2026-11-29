@@ -11,6 +11,9 @@ Ideas to look at once the rudimentary product works (after E1 and E2). Not sched
 - [x] On screen how to play instructions for new players.
 - [ ] A small avatar image for each player, next to their HP panel.
 - [ ] Match history panel: a scrollable list of every move and effect from both players, grouped by turn, newest at the bottom. Keep the full history in the match state instead of clearing the log each action.
+- [ ] Card design v2 (see "Card Design v2" in the mockups doc): top row with mana cost, name, then element icon on the right; big art box under it with the evolution tag at its bottom edge; type line and rarity gem under the art; text box with keywords and effects, then a divider and HP, ATK, DEF on one line at the bottom. Frame colour shows the card type (creature, spell, trap, equipment), not the element. No level stars.
+- [ ] Split board background: each half shows its owner's environment card as a background image (for example a volcano for a Fire environment). Neutral arena when no environment is in play. Images come from the art pipeline.
+- [ ] Your own set traps show face up on your side with a small "Set" tag, instead of face down with a Peek button. CPU traps stay as card backs.
 
 ## Testing
 - [ ] Watch mode: CPU plays CPU on screen, for testing and balance checks.

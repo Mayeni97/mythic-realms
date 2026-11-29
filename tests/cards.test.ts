@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 import {
   CANCEL_ATTACK_COST,
   POWER_BUDGETS,
+  REVIVE_CHOOSE_COST,
+  REVIVE_TOP_COST,
   SPELL_BUDGET_BONUS,
   STARTER_CARDS,
   budgetFor,
@@ -27,6 +29,7 @@ const CREATURE_FIELDS = ['hp', 'attack', 'defense']
 const CREATURES = STARTER_CARDS.filter((c) => c.type === 'creature')
 const SPELLS = STARTER_CARDS.filter((c) => c.type === 'spell')
 const TRAPS = STARTER_CARDS.filter((c) => c.type === 'trap')
+const EQUIPMENT = STARTER_CARDS.filter((c) => c.type === 'equipment')
 const ELEMENTS = ['Fire', 'Water', 'Earth', 'Wind', 'Light', 'Shadow']
 
 /** Build a deck by taking up to MAX_COPIES of each card in order until it is full. */
@@ -56,11 +59,30 @@ function goodTrap(overrides: Record<string, unknown> = {}): Record<string, unkno
 }
 
 describe('starter card set', () => {
-  it('has 42 cards: 30 creatures, 6 spells and 6 traps', () => {
-    expect(STARTER_CARDS).toHaveLength(42)
+  it('has 50 cards: 30 creatures, 8 spells, 6 traps and 6 equipment', () => {
+    expect(STARTER_CARDS).toHaveLength(50)
     expect(CREATURES).toHaveLength(30)
-    expect(SPELLS).toHaveLength(6)
+    expect(SPELLS).toHaveLength(8)
     expect(TRAPS).toHaveLength(6)
+    expect(EQUIPMENT).toHaveLength(6)
+  })
+
+  it('has one equipment card per element, costing 1 to 4', () => {
+    expect(new Set(EQUIPMENT.map((c) => c.element)).size).toBe(6)
+    for (const card of EQUIPMENT) {
+      expect(card.cost, card.id).toBeGreaterThanOrEqual(1)
+      expect(card.cost, card.id).toBeLessThanOrEqual(4)
+    }
+  })
+
+  it('has a cheap top revive and a more expensive choose revive', () => {
+    const revives = SPELLS.filter((c) => c.effects.some((e) => e.action === 'revive'))
+    const pickOf = (card: Card) => card.effects.find((e) => e.action === 'revive')!.pick
+    const top = revives.find((c) => pickOf(c) === 'top')!
+    const choose = revives.find((c) => pickOf(c) === 'choose')!
+    expect(revives).toHaveLength(2)
+    expect(top.cost).toBeLessThan(choose.cost)
+    expect(top.effects[0].maxCost).toBe(4) // Grave Call only brings back creatures costing 4 or less
   })
 
   it('has one trap per element, costing 1 to 4, each with one trap trigger', () => {
@@ -299,12 +321,62 @@ describe('validateCards', () => {
     }
   })
 
+  it('gives equipment the plain table budget, counting bonuses and effects', () => {
+    expect(budgetFor({ type: 'equipment', cost: 2 })).toBe(POWER_BUDGETS[2])
+    // Halo: +2 HP, and a start of turn heal 2 (doubled to 4) = 6.
+    expect(powerOf(getCard('light-halo'))).toBe(6)
+    const blade = EQUIPMENT.find((c) => c.cost === 2)!
+    const over = { ...structuredClone(blade), attackBonus: 5, hpBonus: 3 } // 8 at cost 2, budget 7
+    expect(() => validateCards([over])).toThrow('power 8 is over the budget of 7 for cost 2')
+  })
+
+  it('rejects equipment that breaks the equipment rules', () => {
+    const blade = () => structuredClone(EQUIPMENT.find((c) => c.cost === 2)!) as unknown as Record<string, unknown>
+    const check = (overrides: Record<string, unknown>) => () => validateCards([{ ...blade(), ...overrides }])
+    expect(check({ attack: 2 })).toThrow('equipment has no "attack"; use "attackBonus"')
+    expect(check({ attackBonus: -1 })).toThrow('"attackBonus" must be a whole number')
+    expect(check({ attackBonus: undefined, hpBonus: undefined })).toThrow('equipment needs at least one bonus or effect')
+    const onSummon = [{ trigger: 'onSummon', action: 'heal', target: 'self', amount: 1 }]
+    expect(check({ effects: onSummon })).toThrow('equipment effects must use the "startOfTurn" or "onDeath" trigger')
+    expect(() => validateCards([goodCard({ attackBonus: 1 })])).toThrow('only equipment can have "attackBonus"')
+  })
+
+  it('costs 3 for a top revive and 5 for a choose revive, with the usual doubling', () => {
+    const revive = (pick: 'top' | 'choose', trigger: CardEffect['trigger'] = 'onCast'): CardEffect => ({
+      trigger, action: 'revive', target: 'ownerPlayer', amount: 1, pick,
+    })
+    expect(effectCost(revive('top'))).toBe(REVIVE_TOP_COST)
+    expect(effectCost(revive('choose'))).toBe(REVIVE_CHOOSE_COST)
+    expect(effectCost(revive('top', 'startOfTurn'))).toBe(REVIVE_TOP_COST * 2)
+    // A cost 1 spell (budget 5) can hold a choose revive (5) but nothing more.
+    expect(() => validateCards([goodSpell({ effects: [revive('choose')] })])).not.toThrow()
+    const extra = { trigger: 'onCast', action: 'dealDamage', target: 'enemyPlayer', amount: 1 }
+    expect(() => validateCards([goodSpell({ effects: [revive('choose'), extra] })])).toThrow('power 6 is over the budget of 5')
+  })
+
+  it('rejects revive effects that break the revive rules', () => {
+    const ok = { trigger: 'onCast', action: 'revive', target: 'ownerPlayer', amount: 1, pick: 'top' }
+    const spell = (effects: unknown[]) => () => validateCards([goodSpell({ effects })])
+    expect(spell([{ ...ok, pick: 'random' }])).toThrow('"revive" needs "pick" set to "top" or "choose"')
+    expect(spell([{ ...ok, target: 'enemyPlayer' }])).toThrow('"revive" must target "ownerPlayer"')
+    expect(spell([{ ...ok, amount: 2 }])).toThrow('"revive" must have an amount of 1')
+    expect(spell([{ ...ok, maxCost: 0 }])).toThrow('"maxCost" must be a whole number of 1 or more')
+    expect(spell([{ ...ok, action: 'heal', pick: undefined, maxCost: 3 }])).toThrow('only "revive" can use "pick" and "maxCost"')
+    expect(spell([{ ...ok, pick: 'choose' }, { ...ok, pick: 'choose' }])).toThrow('a card can have at most one "choose" revive')
+    // A creature may top revive (for example on death), but never choose.
+    const onDeath = { ...ok, trigger: 'onDeath' }
+    expect(() => validateCards([goodCard({ cost: 3, effects: [onDeath] })])).not.toThrow()
+    expect(() => validateCards([goodCard({ cost: 6, effects: [{ ...onDeath, pick: 'choose' }] })])).toThrow(
+      'only spells can use a "choose" revive',
+    )
+  })
+
   it('rejects a bad stat on a card that is not a creature', () => {
-    expect(() => validateCards([goodCard({ type: 'equipment', hp: 'bad' })])).toThrow('"hp" must be a whole number')
+    expect(() => validateCards([goodCard({ type: 'environment', hp: 'bad' })])).toThrow('"hp" must be a whole number')
   })
 
   it('accepts a card that is not a creature with its stats left out', () => {
-    const card = goodCard({ type: 'equipment' })
+    const card = goodCard({ type: 'environment' })
     delete card.hp
     delete card.attack
     delete card.defense

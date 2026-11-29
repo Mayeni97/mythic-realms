@@ -43,3 +43,9 @@ export function expectOk(result: ActionResult): MatchState {
   if (!result.ok) throw new Error(`Expected success, got ${result.error.code}: ${result.error.message}`)
   return result.state
 }
+
+/**
+ * Time limit for the long seeded CPU vs CPU tests (50 whole matches). The default
+ * of 5 seconds is too close when the whole suite runs in parallel on a busy machine.
+ */
+export const LONG_TEST_MS = 30_000

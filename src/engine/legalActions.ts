@@ -1,4 +1,4 @@
-import { validateAttack, validateCastSpell, validateEvolve, validateSetTrap, validateSummon } from './actions'
+import { validateAttack, validateCastSpell, validateEquip, validateEvolve, validateSetTrap, validateSummon } from './actions'
 import { opponentOf } from './turn'
 import type { Action, AttackTarget, MatchState } from './types'
 
@@ -38,6 +38,23 @@ function trapResponses(state: MatchState): Action[] {
   return [...uids.map((trapUid): Action => ({ type: 'respondToTrap', trapUid })), { type: 'respondToTrap', trapUid: null }]
 }
 
+/** One equip action for each equipment card in hand and each of your creatures it can go on. */
+function equipActions(state: MatchState): Action[] {
+  const player = state.players[state.activePlayer]
+  return player.hand
+    .filter((c) => c.card.type === 'equipment')
+    .flatMap((instance) =>
+      player.creatures
+        .filter((target) => validateEquip(state, instance.uid, target.uid) === null)
+        .map((target): Action => ({ type: 'equip', cardUid: instance.uid, targetUid: target.uid })),
+    )
+}
+
+/** While a revive choice is pending: one respondToRevive for each creature card that may come back. */
+function reviveResponses(state: MatchState): Action[] {
+  return (state.pendingRevive?.optionUids ?? []).map((cardUid): Action => ({ type: 'respondToRevive', cardUid }))
+}
+
 function attackTargets(state: MatchState): AttackTarget[] {
   const enemies = state.players[opponentOf(state.activePlayer)].creatures
   return [{ kind: 'player' }, ...enemies.map((c): AttackTarget => ({ kind: 'creature', uid: c.uid }))]
@@ -55,16 +72,20 @@ function attackActions(state: MatchState): Action[] {
 /**
  * Every legal move. Empty once the match is over. Normally these are the
  * active player's moves; while a trap choice is pending, they are only the
- * defender's respondToTrap choices (see state.pendingTrap.defender).
+ * defender's respondToTrap choices (see state.pendingTrap.defender), and while
+ * a revive choice is pending, only the caster's respondToRevive choices.
  */
 export function getLegalActions(state: MatchState): Action[] {
   if (state.phase === 'gameOver') return []
+  // If both choices are waiting, the revive is answered first, then the trap.
+  if (state.pendingRevive) return reviveResponses(state)
   if (state.pendingTrap) return trapResponses(state)
   return [
     ...evolveActions(state),
     ...summonActions(state),
     ...spellActions(state),
     ...trapActions(state),
+    ...equipActions(state),
     ...attackActions(state),
     { type: 'endTurn' },
   ]

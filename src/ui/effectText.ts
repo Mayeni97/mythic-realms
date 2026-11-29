@@ -4,7 +4,7 @@
 //     Spell effects happen when cast, so they have no prefix: "Deal 4 damage to ..."
 //   - describeEffectLog: one line of the battle log,
 //     for example "Ember Imp dealt 1 damage to Tide Sprite", or for a trap
-//     "CPU's trap Mirror Ward cancelled your attack"
+//     "CPU's trap Mirror Ward cancelled your attack", or "CPU revived Stone Golem"
 
 import type { CardEffect, EffectLogEntry, EffectLogTarget, EffectTarget, EffectTrigger, PlayerIndex } from '../engine'
 
@@ -27,20 +27,37 @@ const TARGET_TEXT: Record<Exclude<EffectTarget, 'triggeringCreature'>, string> =
   allFriendlyCreatures: 'all your creatures',
 }
 
-/** The creature that set off a trap: the attacker, or the creature just summoned. */
-function targetText(effect: CardEffect): string {
+/**
+ * The words for an effect's target. On equipment, "self" is the creature it is
+ * attached to. A trap's triggering creature is the attacker, or the creature just summoned.
+ */
+function targetText(effect: CardEffect, onEquipment: boolean): string {
+  if (effect.target === 'self' && onEquipment) return 'the equipped creature'
   if (effect.target !== 'triggeringCreature') return TARGET_TEXT[effect.target]
   return effect.trigger === 'onEnemyAttack' ? 'the attacker' : 'that creature'
+}
+
+/** Equipment effects fire for its creature, so their trigger reads differently. */
+const EQUIPMENT_TRIGGER_TEXT: Partial<Record<EffectTrigger, string>> = {
+  onDeath: 'When the equipped creature is destroyed',
+}
+
+/** "revive the top creature in your graveyard costing 4 or less" and similar. */
+function reviveText(effect: CardEffect): string {
+  const costing = effect.maxCost === undefined ? '' : ` costing ${effect.maxCost} or less`
+  return effect.pick === 'choose'
+    ? `revive a creature${costing} of your choice from your graveyard`
+    : `revive the top creature${costing} in your graveyard`
 }
 
 function cards(amount: number): string {
   return amount === 1 ? '1 card' : `${amount} cards`
 }
 
-/** One short line for a card's ability text. */
-export function describeEffect(effect: CardEffect): string {
+/** One short line for a card's ability text. Pass `onEquipment` for an equipment card's effects. */
+export function describeEffect(effect: CardEffect, onEquipment = false): string {
   const { amount } = effect
-  const target = targetText(effect)
+  const target = targetText(effect, onEquipment)
   let what: string
   switch (effect.action) {
     case 'dealDamage':
@@ -58,8 +75,11 @@ export function describeEffect(effect: CardEffect): string {
     case 'cancelAttack':
       what = 'cancel the attack'
       break
+    case 'revive':
+      what = reviveText(effect)
+      break
   }
-  const prefix = TRIGGER_TEXT[effect.trigger]
+  const prefix = (onEquipment ? EQUIPMENT_TRIGGER_TEXT[effect.trigger] : undefined) ?? TRIGGER_TEXT[effect.trigger]
   return prefix ? `${prefix}: ${what}.` : `${what[0].toUpperCase()}${what.slice(1)}.`
 }
 
@@ -101,5 +121,20 @@ export function describeEffectLog(
       const whose = attacker === viewer ? 'your' : `${labels[attacker]}'s`
       return `${source} cancelled ${whose} attack`
     }
+    case 'revive': {
+      // "CPU revived Stone Golem" or "You revived Stone Golem".
+      const who = entry.owner === viewer ? 'You' : labels[entry.owner]
+      return `${who} revived ${target}`
+    }
   }
+}
+
+/** "+4 ATK, +1 HP" for an equipment card, or '' when it gives no bonus. */
+export function describeBonuses(card: { hpBonus?: number; attackBonus?: number; defenseBonus?: number }): string {
+  const parts = [
+    card.attackBonus ? `+${card.attackBonus} ATK` : '',
+    card.hpBonus ? `+${card.hpBonus} HP` : '',
+    card.defenseBonus ? `+${card.defenseBonus} DEF` : '',
+  ]
+  return parts.filter(Boolean).join(', ')
 }

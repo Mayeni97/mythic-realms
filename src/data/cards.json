@@ -1034,5 +1034,187 @@
     "artPrompt": "Ghostly chains rising from the ground to bind an attacker and drain its life, fantasy card art",
     "artStatus": "placeholder",
     "artFile": ""
+  },
+  {
+    "id": "water-tide-shell",
+    "name": "Tide Shell",
+    "type": "equipment",
+    "cost": 1,
+    "element": "Water",
+    "rarity": "Common",
+    "family": "Equipment",
+    "keywords": [],
+    "effectText": "",
+    "effects": [],
+    "evolvesFrom": "",
+    "fusionOf": [],
+    "artPrompt": "A pearly shell shield dripping with sea water, fantasy card art",
+    "artStatus": "placeholder",
+    "artFile": "",
+    "hpBonus": 1,
+    "defenseBonus": 2
+  },
+  {
+    "id": "wind-gale-boots",
+    "name": "Gale Boots",
+    "type": "equipment",
+    "cost": 1,
+    "element": "Wind",
+    "rarity": "Common",
+    "family": "Equipment",
+    "keywords": [],
+    "effectText": "",
+    "effects": [],
+    "evolvesFrom": "",
+    "fusionOf": [],
+    "artPrompt": "Light leather boots wrapped in swirling wind ribbons, fantasy card art",
+    "artStatus": "placeholder",
+    "artFile": "",
+    "attackBonus": 2
+  },
+  {
+    "id": "fire-flame-blade",
+    "name": "Flame Blade",
+    "type": "equipment",
+    "cost": 2,
+    "element": "Fire",
+    "rarity": "Common",
+    "family": "Equipment",
+    "keywords": [],
+    "effectText": "",
+    "effects": [],
+    "evolvesFrom": "",
+    "fusionOf": [],
+    "artPrompt": "A curved sword wreathed in roaring flames, fantasy card art",
+    "artStatus": "placeholder",
+    "artFile": "",
+    "attackBonus": 4,
+    "hpBonus": 1
+  },
+  {
+    "id": "earth-stone-plate",
+    "name": "Stone Plate",
+    "type": "equipment",
+    "cost": 3,
+    "element": "Earth",
+    "rarity": "Common",
+    "family": "Equipment",
+    "keywords": [],
+    "effectText": "",
+    "effects": [],
+    "evolvesFrom": "",
+    "fusionOf": [],
+    "artPrompt": "Heavy armour carved from mossy granite slabs, fantasy card art",
+    "artStatus": "placeholder",
+    "artFile": "",
+    "hpBonus": 3,
+    "defenseBonus": 4
+  },
+  {
+    "id": "light-halo",
+    "name": "Halo",
+    "type": "equipment",
+    "cost": 3,
+    "element": "Light",
+    "rarity": "Common",
+    "family": "Equipment",
+    "keywords": [],
+    "effectText": "",
+    "effects": [
+      {
+        "trigger": "startOfTurn",
+        "action": "heal",
+        "target": "self",
+        "amount": 2
+      }
+    ],
+    "evolvesFrom": "",
+    "fusionOf": [],
+    "artPrompt": "A glowing golden ring hovering above a warrior's head, fantasy card art",
+    "artStatus": "placeholder",
+    "artFile": "",
+    "hpBonus": 2
+  },
+  {
+    "id": "shadow-cursed-fang",
+    "name": "Cursed Fang",
+    "type": "equipment",
+    "cost": 4,
+    "element": "Shadow",
+    "rarity": "Common",
+    "family": "Equipment",
+    "keywords": [],
+    "effectText": "",
+    "effects": [
+      {
+        "trigger": "onDeath",
+        "action": "dealDamage",
+        "target": "enemyPlayer",
+        "amount": 3
+      }
+    ],
+    "evolvesFrom": "",
+    "fusionOf": [],
+    "artPrompt": "A jagged black dagger with a fang blade leaking purple smoke, fantasy card art",
+    "artStatus": "placeholder",
+    "artFile": "",
+    "attackBonus": 5
+  },
+  {
+    "id": "shadow-grave-call",
+    "name": "Grave Call",
+    "type": "spell",
+    "cost": 3,
+    "element": "Shadow",
+    "rarity": "Common",
+    "family": "Spell",
+    "keywords": [],
+    "effectText": "",
+    "effects": [
+      {
+        "trigger": "onCast",
+        "action": "revive",
+        "target": "ownerPlayer",
+        "amount": 1,
+        "pick": "top",
+        "maxCost": 4
+      }
+    ],
+    "evolvesFrom": "",
+    "fusionOf": [],
+    "artPrompt": "A skeletal hand clawing up out of fresh grave soil, fantasy card art",
+    "artStatus": "placeholder",
+    "artFile": ""
+  },
+  {
+    "id": "light-resurrection",
+    "name": "Resurrection",
+    "type": "spell",
+    "cost": 4,
+    "element": "Light",
+    "rarity": "Common",
+    "family": "Spell",
+    "keywords": [],
+    "effectText": "",
+    "effects": [
+      {
+        "trigger": "onCast",
+        "action": "heal",
+        "target": "ownerPlayer",
+        "amount": 4
+      },
+      {
+        "trigger": "onCast",
+        "action": "revive",
+        "target": "ownerPlayer",
+        "amount": 1,
+        "pick": "choose"
+      }
+    ],
+    "evolvesFrom": "",
+    "fusionOf": [],
+    "artPrompt": "A fallen hero rising in a column of white light, fantasy card art",
+    "artStatus": "placeholder",
+    "artFile": ""
   }
 ]

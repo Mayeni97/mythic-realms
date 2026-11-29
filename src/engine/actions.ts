@@ -1,5 +1,5 @@
 // Player actions: summonCreature, evolveCreature, attack, castSpell, setTrap,
-// respondToTrap, endTurn. Each validates the move, then returns a NEW state
+// respondToTrap, equip, respondToRevive, endTurn. Each validates the move, then returns a NEW state
 // (the input is never changed).
 // Card effects fire from here: onSummon after summoning or evolving, onDeath
 // when an attack destroys a creature, onCast when a spell is cast, and
@@ -9,17 +9,23 @@
 // enemy's armed matching traps are offered. The match then pauses with a
 // pendingTrap, and only respondToTrap is allowed until the defender chooses one
 // trap to fire, or none. A paused attack finishes after that choice.
+//
+// Revive: a spell with a "choose" revive pauses the match the same way, with a
+// pendingRevive, until the caster sends respondToRevive with a creature card.
 
 import { applyDamage } from './damage'
 import {
+  answerReviveChoice,
   armedTraps,
   castSpellEffects,
   damagePlayer,
+  finishReviveChoice,
   fireTrap,
   fireTrigger,
   resolveDeaths,
   spellHasTarget,
 } from './effects'
+import { MAX_EQUIPMENT, attackOf, maxDefenseOf, maxHpOf } from './stats'
 import { availableMana, opponentOf, passTurn, spendMana } from './turn'
 import type {
   Action,
@@ -45,8 +51,15 @@ function fail(err: EngineError): ActionResult {
   return { ok: false, error: err }
 }
 
-function success(state: MatchState): ActionResult {
-  return { ok: true, state }
+/**
+ * Every successful action ends here. A "choose" revive set during the action
+ * gets its options now, once everything else has resolved; if nothing can come
+ * back, the choice is dropped. So the match never waits on a choice with
+ * nothing to pick, whatever cards it was built with.
+ */
+function success(draft: MatchState): ActionResult {
+  finishReviveChoice(draft)
+  return { ok: true, state: draft }
 }
 
 /** Copy the state for an action to change. The effect log only holds this action's effects. */
@@ -69,6 +82,7 @@ function busyError(state: MatchState): EngineError | null {
   const over = gameOverError(state)
   if (over) return over
   if (state.pendingTrap) return error('TRAP_CHOICE_PENDING', 'Waiting for a trap choice.')
+  if (state.pendingRevive) return error('REVIVE_CHOICE_PENDING', 'Waiting for a creature to revive.')
   return null
 }
 
@@ -180,7 +194,7 @@ export function validateEvolve(state: MatchState, cardUid: number, targetUid: nu
 /**
  * Evolve a creature: the evolved card takes the same board slot, the earlier
  * form's card goes to the graveyard, and the new creature starts at full HP
- * and defense. It counts as new, so it can't attack this turn unless it has Charge.
+ * and defense (including the bonuses of the equipment it keeps). It counts as new, so it can't attack this turn unless it has Charge.
  */
 export function evolveCreature(state: MatchState, cardUid: number, targetUid: number): ActionResult {
   const err = validateEvolve(state, cardUid, targetUid)
@@ -194,16 +208,20 @@ export function evolveCreature(state: MatchState, cardUid: number, targetUid: nu
   const earlier = player.creatures[slot]
 
   spendMana(player, evolveCost(instance.card, earlier.card))
-  player.creatures[slot] = {
+  const evolved: CreatureOnBoard = {
     ...instance,
-    currentHp: instance.card.hp ?? 0,
-    currentDefense: instance.card.defense ?? 0,
+    currentHp: 0,
+    currentDefense: 0,
     summonedThisTurn: true,
     exhausted: false,
     hasAttackedThisTurn: false,
     // Spec section 7: equipment stays attached through evolution.
     equipment: earlier.equipment,
   }
+  // Full HP and defense, counting the bonuses of the equipment it keeps.
+  evolved.currentHp = maxHpOf(evolved)
+  evolved.currentDefense = maxDefenseOf(evolved)
+  player.creatures[slot] = evolved
   player.graveyard.push({ uid: earlier.uid, card: earlier.card })
   // Entering the board by evolving counts as being summoned, for its own effects and for enemy traps.
   fireTrigger(draft, 'onSummon', draft.activePlayer, [instance.uid])
@@ -283,12 +301,15 @@ function damageCreature(draft: MatchState, target: CreatureOnBoard, amount: numb
 /**
  * Deal an attack's damage. A trap may have destroyed the attacker or the
  * creature it was attacking first; then there is nothing left to hit.
+ * The attacker must still be the body that declared the attack: declaring it
+ * set hasAttackedThisTurn, and a creature revived since then comes back fresh
+ * (with it cleared), so a destroyed and revived attacker deals no damage.
  */
 function finishAttack(draft: MatchState, attackerUid: number, target: AttackTarget): void {
   const attacker = findCreature(draft.players[draft.activePlayer], attackerUid)
-  if (!attacker || draft.phase === 'gameOver') return
+  if (!attacker || !attacker.hasAttackedThisTurn || draft.phase === 'gameOver') return
   const defenderIndex = opponentOf(draft.activePlayer)
-  const amount = attacker.card.attack ?? 0
+  const amount = attackOf(attacker) // printed attack plus equipment bonuses
 
   if (target.kind === 'player') {
     damagePlayer(draft, defenderIndex, amount)
@@ -352,6 +373,7 @@ export function castSpell(state: MatchState, cardUid: number): ActionResult {
   spendMana(player, instance.card.cost)
   castSpellEffects(draft, owner, instance)
   player.graveyard.push(instance)
+  // A "choose" revive gets its options in success(), once everything else has resolved.
   return success(draft)
 }
 
@@ -392,6 +414,8 @@ export function setTrap(state: MatchState, cardUid: number): ActionResult {
 }
 
 export function validateRespondToTrap(state: MatchState, trapUid: number | null): EngineError | null {
+  // A revive choice is waiting instead: say so, as every other action does.
+  if (state.pendingRevive) return error('REVIVE_CHOICE_PENDING', 'Waiting for a creature to revive.')
   const pending = state.pendingTrap
   if (!pending) return error('NO_TRAP_CHOICE', 'There is no trap choice to answer.')
   if (trapUid !== null && !pending.trapUids.includes(trapUid)) {
@@ -418,6 +442,76 @@ export function respondToTrap(state: MatchState, trapUid: number | null): Action
     cancelled = fireTrap(draft, pending.defender, trapUid, pending.trigger, pending.triggeringUid).cancelled
   }
   if (pending.attack && !cancelled) finishAttack(draft, pending.attack.attackerUid, pending.attack.target)
+  return success(draft)
+}
+
+// ---------- Equipment ----------
+
+export function validateEquip(state: MatchState, cardUid: number, targetUid: number): EngineError | null {
+  const over = busyError(state)
+  if (over) return over
+
+  const player = state.players[state.activePlayer]
+  const instance = player.hand.find((c) => c.uid === cardUid)
+  if (!instance) return error('CARD_NOT_IN_HAND', `Card ${cardUid} is not in your hand.`)
+
+  const { card } = instance
+  if (card.type !== 'equipment') return error('NOT_EQUIPMENT', `${card.name} is not equipment.`)
+  const target = findCreature(player, targetUid)
+  if (!target) return error('TARGET_NOT_FOUND', `You have no creature ${targetUid}.`)
+  if (target.equipment.length >= MAX_EQUIPMENT) {
+    return error('EQUIPMENT_FULL', `${target.card.name} already holds ${MAX_EQUIPMENT} equipment.`)
+  }
+  if (availableMana(player) < card.cost) {
+    return error('NOT_ENOUGH_MANA', `${card.name} costs ${card.cost} mana but you have ${availableMana(player)}.`)
+  }
+  return null
+}
+
+/**
+ * Attach equipment from the hand to one of your creatures. Its HP and defense
+ * bonuses are added straight away, so they work this turn.
+ */
+export function equip(state: MatchState, cardUid: number, targetUid: number): ActionResult {
+  const err = validateEquip(state, cardUid, targetUid)
+  if (err) return fail(err)
+
+  const draft = startDraft(state)
+  const player = draft.players[draft.activePlayer]
+  const handIndex = player.hand.findIndex((c) => c.uid === cardUid)
+  const [instance] = player.hand.splice(handIndex, 1)
+  const target = findCreature(player, targetUid)!
+
+  spendMana(player, instance.card.cost)
+  target.equipment.push(instance)
+  target.currentHp += instance.card.hpBonus ?? 0
+  target.currentDefense += instance.card.defenseBonus ?? 0
+  return success(draft)
+}
+
+// ---------- Revive choice ----------
+
+export function validateRespondToRevive(state: MatchState, cardUid: number): EngineError | null {
+  const pending = state.pendingRevive
+  if (!pending) {
+    // A trap choice is waiting instead: say so, as every other action does.
+    if (state.pendingTrap) return error('TRAP_CHOICE_PENDING', 'Waiting for a trap choice.')
+    return error('NO_REVIVE_CHOICE', 'There is no revive choice to answer.')
+  }
+  // When both are waiting, the revive is answered first (even with a trap choice behind it).
+  if (!pending.optionUids.includes(cardUid)) {
+    return error('NOT_A_REVIVE_OPTION', `Card ${cardUid} cannot be revived now.`)
+  }
+  return null
+}
+
+/** The caster picks which creature card comes back from their graveyard. */
+export function respondToRevive(state: MatchState, cardUid: number): ActionResult {
+  const err = validateRespondToRevive(state, cardUid)
+  if (err) return fail(err)
+
+  const draft = startDraft(state)
+  answerReviveChoice(draft, cardUid)
   return success(draft)
 }
 
@@ -452,6 +546,10 @@ export function applyAction(state: MatchState, action: Action): ActionResult {
       return setTrap(state, action.cardUid)
     case 'respondToTrap':
       return respondToTrap(state, action.trapUid)
+    case 'equip':
+      return equip(state, action.cardUid, action.targetUid)
+    case 'respondToRevive':
+      return respondToRevive(state, action.cardUid)
     case 'endTurn':
       return endTurn(state)
   }

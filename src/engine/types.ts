@@ -47,6 +47,15 @@ export type EffectAction =
   | 'restoreDefense'
   /** Traps only (onEnemyAttack): the attack is stopped and deals no damage. */
   | 'cancelAttack'
+  /** Bring a creature back from the owner's graveyard into an empty board slot (see CardEffect.pick). */
+  | 'revive'
+
+/** How a revive picks its creature. */
+export type RevivePick =
+  /** The most recent creature card in the graveyard. */
+  | 'top'
+  /** The player picks any creature card in their graveyard (spells only; the match pauses). */
+  | 'choose'
 
 /** Who an effect hits. Picked automatically, no clicking. */
 export type EffectTarget =
@@ -65,6 +74,10 @@ export interface CardEffect {
   action: EffectAction
   target: EffectTarget
   amount: number
+  /** Revive only: how the creature is picked. */
+  pick?: RevivePick
+  /** Revive only: only creatures costing this much or less can come back. */
+  maxCost?: number
 }
 
 export interface Card {
@@ -92,6 +105,10 @@ export interface Card {
   artStatus: ArtStatus
   /** Path to the art, or ''. */
   artFile: string
+  /** Equipment only: added to the equipped creature's stats. */
+  hpBonus?: number
+  attackBonus?: number
+  defenseBonus?: number
 }
 
 // ---------- Cards during a match ----------
@@ -114,7 +131,7 @@ export interface CreatureOnBoard extends CardInstance {
   exhausted: boolean
   /** Provisional rule: each creature attacks at most once per turn. */
   hasAttackedThisTurn: boolean
-  /** Up to 2 equipment cards (equipment rules arrive in Milestone E). */
+  /** Up to 2 equipment cards. Their bonuses add to this creature's stats (see stats.ts). */
   equipment: CardInstance[]
 }
 
@@ -184,6 +201,23 @@ export interface MatchState {
    * until the defender sends respondToTrap; nothing else is legal meanwhile.
    */
   pendingTrap: PendingTrap | null
+  /**
+   * A "choose" revive is waiting for its caster to pick a creature from their
+   * graveyard. Only respondToRevive is legal meanwhile.
+   */
+  pendingRevive: PendingRevive | null
+}
+
+/** A paused revive choice. */
+export interface PendingRevive {
+  /** The player who picks: the owner of the graveyard. */
+  chooser: PlayerIndex
+  /** Name of the card doing the reviving, for the log. */
+  source: string
+  /** The graveyard creature cards that may be picked, oldest first. */
+  optionUids: number[]
+  /** Only creatures costing this much or less may come back, or null for any. */
+  maxCost: number | null
 }
 
 /** A paused trap choice. */
@@ -240,6 +274,10 @@ export type Action =
   | { type: 'setTrap'; cardUid: number }
   /** The defender answers a pending trap choice: fire trap `trapUid`, or none (null). */
   | { type: 'respondToTrap'; trapUid: number | null }
+  /** Attach the equipment `cardUid` from your hand to your creature `targetUid`. */
+  | { type: 'equip'; cardUid: number; targetUid: number }
+  /** The caster answers a pending revive choice with a creature card from their graveyard. */
+  | { type: 'respondToRevive'; cardUid: number }
   | { type: 'endTurn' }
 
 export type ErrorCode =
@@ -268,6 +306,15 @@ export type ErrorCode =
   | 'NO_TRAP_CHOICE'
   /** respondToTrap named a trap that is not one of the matching traps. */
   | 'TRAP_NOT_MATCHING'
+  | 'NOT_EQUIPMENT'
+  /** The creature already holds the most equipment it can (2). */
+  | 'EQUIPMENT_FULL'
+  /** A revive choice is waiting; only respondToRevive is allowed. */
+  | 'REVIVE_CHOICE_PENDING'
+  /** respondToRevive was sent, but there is no revive choice to answer. */
+  | 'NO_REVIVE_CHOICE'
+  /** respondToRevive named a card that is not one of the options. */
+  | 'NOT_A_REVIVE_OPTION'
 
 export interface EngineError {
   code: ErrorCode

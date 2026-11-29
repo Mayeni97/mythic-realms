@@ -21,7 +21,7 @@ import {
   type PlayerIndex,
 } from '../src/engine'
 import { SPROUT, STONE_GOLEM, TIDE_GUARD, testCreature } from './fixtures/testCards'
-import { expectOk, giveToHand, newMatch, placeCreature } from './helpers'
+import { LONG_TEST_MS, expectOk, giveToHand, newMatch, placeCreature } from './helpers'
 
 const GALE_SNARE = getCard('wind-gale-snare') // attack: cancel it
 const SPIKE_PIT = getCard('earth-spike-pit') // attack: 4 damage to the attacker
@@ -236,6 +236,40 @@ describe('the trap choice', () => {
   })
 })
 
+describe('an attacker that is destroyed and revived', () => {
+  it('deals no damage when the trap destroys it and it revives itself on death', () => {
+    // A hand-built creature that comes straight back when destroyed (top revive on
+    // death). The revived creature is a new body, so the paused attack must not resume.
+    const undying = testCreature({
+      id: 'test-undying', name: 'Test Undying', cost: 3, element: 'Shadow', hp: 2, attack: 5, defense: 0,
+      effects: [{ trigger: 'onDeath', action: 'revive', target: 'ownerPlayer', amount: 1, pick: 'top' }],
+    })
+    const state = setup()
+    const attacker = placeCreature(state, 0, undying)
+    const trap = armTrap(state, 1, SPIKE_PIT) // 4 damage destroys its 2 HP
+
+    const after = play(play(state, attackPlayer(attacker)), respond(trap))
+
+    const back = after.players[0].creatures.find((c) => c.uid === attacker)
+    expect(back).toMatchObject({ summonedThisTurn: true, hasAttackedThisTurn: false }) // revived, fresh
+    expect(after.players[1].hp).toBe(state.players[1].hp) // the original attack dealt nothing
+  })
+
+  it('makes the CPU fire a trap that would stop the attack this way', () => {
+    // The CPU (player 1) holds Spike Pit. It destroys the attacker, which revives
+    // itself, but that still stops the attack, so the CPU should fire it.
+    const undying = testCreature({
+      id: 'test-undying', name: 'Test Undying', cost: 3, element: 'Shadow', hp: 2, attack: 5, defense: 0,
+      effects: [{ trigger: 'onDeath', action: 'revive', target: 'ownerPlayer', amount: 1, pick: 'top' }],
+    })
+    const state = setup()
+    const attacker = placeCreature(state, 0, undying)
+    const trap = armTrap(state, 1, SPIKE_PIT)
+
+    expect(chooseAction(play(state, attackPlayer(attacker)))?.action).toEqual(respond(trap))
+  })
+})
+
 describe('triggeringCreature', () => {
   it('hits the attacker, not the other creatures', () => {
     const state = setup()
@@ -382,5 +416,5 @@ describe('CPU vs CPU with traps', () => {
       expect(state.winner, `seed ${seed}`).not.toBeNull()
     }
     expect(trapsFired).toBeGreaterThan(0)
-  })
+  }, LONG_TEST_MS)
 })

@@ -23,7 +23,9 @@
 .victory-box button:focus-visible,
 .guide-box button:focus-visible,
 .trap-choice-box button:focus-visible,
-.guide-button:focus-visible {
+.graveyard-box button:focus-visible,
+.guide-button:focus-visible,
+.graveyard-button:focus-visible {
   outline: 3px solid #ffd24a;
   outline-offset: 2px;
 }
@@ -136,6 +138,7 @@
 }
 
 .pile {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -165,7 +168,8 @@
 .turn-bar button,
 .victory-box button,
 .guide-box button,
-.trap-choice-box button {
+.trap-choice-box button,
+.graveyard-box button {
   font: inherit;
   padding: 6px 16px;
   border-radius: 6px;
@@ -252,6 +256,9 @@
 }
 .card.highlight-selected {
   box-shadow: 0 0 0 3px #ffd24a;
+}
+.card.highlight-equip {
+  box-shadow: 0 0 0 3px #ff9f1a;
 }
 .card.highlight-evolve {
   box-shadow: 0 0 0 3px #b77cff;
@@ -353,6 +360,26 @@
   font-size: 1rem;
 }
 
+/* Equipment attached to a creature: small tags at the bottom of its art. */
+.equipment-tags {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 2px;
+}
+.equipment-tag {
+  font-size: 0.55rem;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: #8a7cc4;
+  color: #14111c;
+}
+/* Attack raised by equipment. */
+.stat-atk.boosted {
+  color: #b5541c;
+  font-weight: 700;
+}
+
 .evolution-tag {
   font-size: 0.6rem;
   padding: 1px 4px;
@@ -417,10 +444,17 @@
 
 /* ---------- How to Play ---------- */
 
-.guide-button {
+/* The corner buttons sit outside the locked board, so they work on either turn. */
+.corner-buttons {
   position: fixed;
   top: 8px;
   right: 8px;
+  display: flex;
+  gap: 6px;
+}
+
+.guide-button,
+.graveyard-button {
   font: inherit;
   font-size: 0.8rem;
   padding: 4px 10px;
@@ -496,4 +530,88 @@
   flex-direction: column;
   align-items: center;
   gap: 8px;
+}
+
+/* ---------- Graveyard ---------- */
+
+/* Your own graveyard pile can be clicked to look through it. */
+.pile.clickable {
+  cursor: pointer;
+}
+.pile.clickable:focus-visible {
+  outline: 3px solid #ffd24a;
+  outline-offset: 2px;
+}
+
+.graveyard-overlay {
+  position: fixed;
+  inset: 0;
+  /* Above everything on the board, including a peeked trap (z-index 5). */
+  z-index: 10;
+  display: grid;
+  place-items: center;
+  background: rgba(10, 8, 16, 0.75);
+}
+
+.graveyard-box {
+  max-width: 92vw;
+  max-height: 90vh;
+  overflow: auto;
+  padding: 24px 32px;
+  border-radius: 12px;
+  background: #1d1928;
+  text-align: center;
+}
+
+/* The cards start stacked like a pile, then fan out from the middle. */
+.graveyard-fan {
+  display: flex;
+  justify-content: center;
+  padding: 16px 0 24px;
+}
+.graveyard-fan-card {
+  --spread: calc(var(--i) - (var(--n) - 1) / 2);
+  margin: 0 -30px;
+  transform-origin: 50% 120%;
+  transform: rotate(calc(var(--spread) * 4deg));
+  animation: graveyard-fan-out 0.4s ease-out both;
+  animation-delay: calc(var(--i) * 40ms);
+}
+.graveyard-fan-card:hover,
+.graveyard-fan-card:focus-within {
+  z-index: 1;
+  transform: rotate(0deg) translateY(-12px);
+}
+@keyframes graveyard-fan-out {
+  from {
+    transform: rotate(0deg) translateX(calc(var(--spread) * -60px));
+    opacity: 0;
+  }
+}
+
+/* A creature brought back by a top revive rises out of the graveyard pile. */
+.revive-rise {
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  z-index: 5;
+  transform: translateX(-50%);
+  animation: revive-rise 0.6s ease-out both;
+}
+.revive-rise .card {
+  box-shadow: 0 0 0 3px #7ee08a;
+}
+@keyframes revive-rise {
+  from {
+    transform: translate(-50%, 60%) scale(0.5);
+    opacity: 0;
+  }
+}
+
+/* Last in the file, so it overrides every animation above for people who ask for less motion. */
+@media (prefers-reduced-motion: reduce) {
+  .graveyard-fan-card,
+  .revive-rise {
+    animation: none;
+  }
 }

@@ -2,9 +2,11 @@
 // creature rows sit next to the middle bar.
 // Trap slots: the owner's traps are face down with a Peek button; the enemy's
 // traps are only card backs, and nothing about the card is put on the page.
+// Graveyard: always face down. Your own pile can be clicked to look through it;
+// the enemy's shows only its count. A creature revived from the top rises out of it.
 
-import { useState } from 'react'
-import type { Card as CardData, PlayerState, SetTrap } from '../engine'
+import { useState, type ReactNode } from 'react'
+import { attackOf, type Card as CardData, type PlayerState, type SetTrap } from '../engine'
 import { Card, type CardHighlight } from './Card'
 import { clickableProps } from './clickable'
 
@@ -27,6 +29,10 @@ export interface PlayerSideProps {
   ownSide: boolean
   /** A trap of this player's that just fired, shown face up for a moment. */
   revealedTrap?: CardData | null
+  /** Set on your own side: open the read only graveyard view. */
+  onGraveyardClick?: () => void
+  /** A creature just revived from the top of this graveyard, shown rising out of it. */
+  risingCard?: CardData | null
 }
 
 /** One of your own face down traps, with a small button to look at it. */
@@ -48,13 +54,19 @@ function OwnTrap({ trap }: { trap: SetTrap }) {
 }
 
 /** A face down pile (draw pile or graveyard) with a count. */
-function Pile({ name, count }: { name: string; count: number }) {
+function Pile({ name, count, onClick, children }: { name: string; count: number; onClick?: () => void; children?: ReactNode }) {
   return (
-    <div className="pile" aria-label={`${name}: ${count}`}>
+    <div
+      className={`pile${onClick ? ' clickable' : ''}`}
+      {...clickableProps(onClick)}
+      aria-label={`${name}: ${count}`}
+      title={onClick ? `Look through your ${name.toLowerCase()}` : undefined}
+    >
       <div className="card-back" />
       <span className="pile-label">
         {name} {count}
       </span>
+      {children}
     </div>
   )
 }
@@ -121,6 +133,8 @@ export function PlayerSide(props: PlayerSideProps) {
                   card={creature.card}
                   hp={creature.currentHp}
                   defense={creature.currentDefense}
+                  attack={attackOf(creature)}
+                  equipment={creature.equipment.map((e) => e.card.name)}
                   highlight={props.creatureHighlight(creature.uid)}
                   onClick={() => props.onCreatureClick(creature.uid)}
                 />
@@ -130,7 +144,13 @@ export function PlayerSide(props: PlayerSideProps) {
             ),
           )}
         </div>
-        <Pile name="Graveyard" count={player.graveyard.length} />
+        <Pile name="Graveyard" count={player.graveyard.length} onClick={props.onGraveyardClick}>
+          {props.risingCard && (
+            <div className="revive-rise" aria-label={`Revived ${props.risingCard.name}`}>
+              <Card card={props.risingCard} />
+            </div>
+          )}
+        </Pile>
       </div>
     </section>
   )

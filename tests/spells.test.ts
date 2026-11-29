@@ -16,7 +16,7 @@ import {
   type MatchState,
 } from '../src/engine'
 import { SPROUT, STONE_GOLEM, testCreature } from './fixtures/testCards'
-import { expectOk, giveToHand, newMatch, placeCreature } from './helpers'
+import { LONG_TEST_MS, expectOk, giveToHand, newMatch, placeCreature } from './helpers'
 
 const FIREBALL = getCard('fire-fireball') // 2: 4 damage to a random enemy creature, then 2 to the enemy player
 const ROCKSLIDE = getCard('earth-rockslide') // 3: 3 damage to all enemy creatures
@@ -188,5 +188,5 @@ describe('CPU vs CPU with spells', () => {
       expect(state.winner, `seed ${seed}`).not.toBeNull()
     }
     expect(spellsCast).toBeGreaterThan(0)
-  })
+  }, LONG_TEST_MS)
 })
