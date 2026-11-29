@@ -1,12 +1,22 @@
 import { describe, expect, it } from 'vitest'
-import { POWER_BUDGETS, STARTER_CARDS, createMatch, getCard, powerOf, validateCards, type Card } from '../src/engine'
+import {
+  POWER_BUDGETS,
+  STARTER_CARDS,
+  createMatch,
+  effectCost,
+  getCard,
+  powerOf,
+  validateCards,
+  type Card,
+  type CardEffect,
+} from '../src/engine'
 
 /** Assumed deck rule for now (the spec has no copy limit yet): at most 3 copies of a card. */
 const MAX_COPIES = 3
 
 const REQUIRED_FIELDS = [
   'id', 'name', 'type', 'cost', 'element', 'rarity', 'family', 'hp', 'attack', 'defense',
-  'keywords', 'effectText', 'effect', 'evolvesFrom', 'fusionOf', 'artPrompt', 'artStatus', 'artFile',
+  'keywords', 'effectText', 'effects', 'evolvesFrom', 'fusionOf', 'artPrompt', 'artStatus', 'artFile',
 ]
 
 /** Build a deck by taking up to MAX_COPIES of each card in order until it is full. */
@@ -39,6 +49,12 @@ describe('starter card set', () => {
     for (const card of STARTER_CARDS) {
       expect(powerOf(card), card.id).toBeLessThanOrEqual(POWER_BUDGETS[card.cost])
     }
+  })
+
+  it('gives 8 cards effects, covering every element', () => {
+    const withEffects = STARTER_CARDS.filter((c) => c.effects.length > 0)
+    expect(withEffects).toHaveLength(8)
+    expect(new Set(withEffects.map((c) => c.element)).size).toBe(6)
   })
 
   it('has no duplicate ids', () => {
@@ -86,6 +102,29 @@ describe('starter card set', () => {
   })
 })
 
+describe('effect cost', () => {
+  const cost = (effect: Partial<CardEffect>) =>
+    effectCost({ trigger: 'onSummon', action: 'dealDamage', target: 'enemyPlayer', amount: 1, ...effect })
+
+  it('costs 1 per point of damage, heal or restore, and 2 per card drawn', () => {
+    expect(cost({ action: 'dealDamage', amount: 3 })).toBe(3)
+    expect(cost({ action: 'heal', target: 'self', amount: 2 })).toBe(2)
+    expect(cost({ action: 'restoreDefense', target: 'self', amount: 2 })).toBe(2)
+    expect(cost({ action: 'drawCards', target: 'ownerPlayer', amount: 2 })).toBe(4)
+  })
+
+  it('doubles for all creature targets and for startOfTurn, and both together', () => {
+    expect(cost({ target: 'allEnemyCreatures', amount: 2 })).toBe(4)
+    expect(cost({ target: 'allFriendlyCreatures', action: 'heal', amount: 2 })).toBe(4)
+    expect(cost({ trigger: 'startOfTurn', amount: 2 })).toBe(4)
+    expect(cost({ trigger: 'startOfTurn', target: 'allEnemyCreatures', amount: 1 })).toBe(4)
+  })
+
+  it('counts toward power', () => {
+    expect(powerOf(getCard('fire-magma-titan'))).toBe(8 + 7 + 3 + 4)
+  })
+})
+
 describe('validateCards', () => {
   it('accepts the starter set', () => {
     expect(() => validateCards(STARTER_CARDS)).not.toThrow()
@@ -103,6 +142,26 @@ describe('validateCards', () => {
 
   it('rejects a card over its power budget', () => {
     expect(() => validateCards([goodCard({ cost: 1, hp: 3, attack: 2, defense: 0 })])).toThrow('over the budget')
+  })
+
+  it('rejects a card whose effect pushes it over budget', () => {
+    // Ember Imp: 2 + 1 + 0 stats = 3, budget 4. A 2 damage effect costs 2, making 5.
+    const effects: CardEffect[] = [{ trigger: 'onSummon', action: 'dealDamage', target: 'enemyPlayer', amount: 2 }]
+    expect(() => validateCards([goodCard({ hp: 2, attack: 1, defense: 0, effects })])).toThrow(
+      'power 5 is over the budget of 4',
+    )
+  })
+
+  it('rejects broken effects and effect combinations that make no sense', () => {
+    const bad = (effect: Record<string, unknown>) => () => validateCards([goodCard({ effects: [effect] })])
+    const base = { trigger: 'onSummon', action: 'dealDamage', target: 'enemyPlayer', amount: 1 }
+    expect(bad({ ...base, trigger: 'onAttack' })).toThrow('"trigger" must be one of')
+    expect(bad({ ...base, action: 'freeze' })).toThrow('"action" must be one of')
+    expect(bad({ ...base, target: 'everyone' })).toThrow('"target" must be one of')
+    expect(bad({ ...base, amount: 0 })).toThrow('"amount" must be a whole number of 1 or more')
+    expect(bad({ ...base, action: 'drawCards', target: 'self' })).toThrow('"drawCards" must target')
+    expect(bad({ ...base, action: 'restoreDefense', target: 'ownerPlayer' })).toThrow('"restoreDefense" must target creatures')
+    expect(() => validateCards([goodCard({ effects: null })])).toThrow('"effects" must be a list')
   })
 
   it('rejects an evolvesFrom that points nowhere', () => {

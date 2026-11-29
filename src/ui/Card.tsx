@@ -3,6 +3,7 @@
 
 import { STARTER_CARDS, type Card as CardData, type Element } from '../engine'
 import { clickableProps } from './clickable'
+import { describeEffect } from './effectText'
 
 /** Placeholder art icon for each element, until approved art exists. */
 const ELEMENT_ICONS: Record<Element, string> = {
@@ -42,6 +43,15 @@ export function Card({ card, hp, defense, dimmed = false, highlight = 'none', ev
   const currentDefense = defense ?? card.defense ?? 0
   // Only a shield that existed and has been used up counts as broken.
   const defenseBroken = (card.defense ?? 0) > 0 && currentDefense <= 0
+
+  /** The full ability text, for the hover tooltip when the card is too small to show it all. */
+  const abilityText = [
+    card.keywords.length > 0 ? `${card.keywords.join(', ')}.` : '',
+    card.effectText,
+    ...card.effects.map(describeEffect),
+  ]
+    .filter(Boolean)
+    .join(' ')
 
   const classes = [
     'card',
@@ -103,9 +113,14 @@ export function Card({ card, hp, defense, dimmed = false, highlight = 'none', ev
         {card.evolvesFrom && <span className="evolution-tag">Evolves from {nameOf(card.evolvesFrom)}</span>}
       </div>
 
-      <p className="card-text">
+      <p className="card-text" title={abilityText || undefined}>
         {card.keywords.length > 0 && <strong>{card.keywords.join(', ')}. </strong>}
         {card.effectText}
+        {card.effects.map((effect, i) => (
+          <span key={i} className="effect-line">
+            {describeEffect(effect)}
+          </span>
+        ))}
       </p>
 
       <footer className="card-type">

@@ -1,7 +1,10 @@
 // Player actions: summonCreature, evolveCreature, attack, endTurn.
 // Each validates the move, then returns a NEW state (the input is never changed).
+// Card effects fire from here: onSummon after summoning or evolving, onDeath
+// when an attack destroys a creature, startOfTurn when the next turn begins.
 
 import { applyDamage } from './damage'
+import { damagePlayer, fireTrigger, resolveDeaths } from './effects'
 import { availableMana, opponentOf, passTurn, spendMana } from './turn'
 import type {
   Action,
@@ -12,7 +15,6 @@ import type {
   EngineError,
   ErrorCode,
   MatchState,
-  PlayerIndex,
   PlayerState,
 } from './types'
 
@@ -28,6 +30,13 @@ function fail(err: EngineError): ActionResult {
 
 function success(state: MatchState): ActionResult {
   return { ok: true, state }
+}
+
+/** Copy the state for an action to change. The effect log only holds this action's effects. */
+function startDraft(state: MatchState): MatchState {
+  const draft = structuredClone(state)
+  draft.effectLog = []
+  return draft
 }
 
 function findCreature(player: PlayerState, uid: number): CreatureOnBoard | undefined {
@@ -66,7 +75,7 @@ export function summonCreature(state: MatchState, cardUid: number): ActionResult
   const err = validateSummon(state, cardUid)
   if (err) return fail(err)
 
-  const draft = structuredClone(state)
+  const draft = startDraft(state)
   const player = draft.players[draft.activePlayer]
   const handIndex = player.hand.findIndex((c) => c.uid === cardUid)
   const [instance] = player.hand.splice(handIndex, 1)
@@ -81,6 +90,7 @@ export function summonCreature(state: MatchState, cardUid: number): ActionResult
     hasAttackedThisTurn: false,
     equipment: [],
   })
+  fireTrigger(draft, 'onSummon', draft.activePlayer, [instance.uid])
   return success(draft)
 }
 
@@ -131,7 +141,7 @@ export function evolveCreature(state: MatchState, cardUid: number, targetUid: nu
   const err = validateEvolve(state, cardUid, targetUid)
   if (err) return fail(err)
 
-  const draft = structuredClone(state)
+  const draft = startDraft(state)
   const player = draft.players[draft.activePlayer]
   const handIndex = player.hand.findIndex((c) => c.uid === cardUid)
   const [instance] = player.hand.splice(handIndex, 1)
@@ -150,6 +160,8 @@ export function evolveCreature(state: MatchState, cardUid: number, targetUid: nu
     equipment: earlier.equipment,
   }
   player.graveyard.push({ uid: earlier.uid, card: earlier.card })
+  // Entering the board by evolving counts as being summoned.
+  fireTrigger(draft, 'onSummon', draft.activePlayer, [instance.uid])
   return success(draft)
 }
 
@@ -210,13 +222,8 @@ export function validateAttack(
   return guardError(attacker, defender, target)
 }
 
-/** Move a creature (and its equipment) from the board to its owner's graveyard. */
-function destroyCreature(owner: PlayerState, creature: CreatureOnBoard): void {
-  owner.creatures = owner.creatures.filter((c) => c.uid !== creature.uid)
-  owner.graveyard.push({ uid: creature.uid, card: creature.card }, ...creature.equipment)
-}
-
-function damageCreature(draft: MatchState, owner: PlayerState, target: CreatureOnBoard, amount: number): void {
+/** Attack damage: defense soaks it first (spec damage rule). Destroyed creatures are handled by resolveDeaths. */
+function damageCreature(draft: MatchState, target: CreatureOnBoard, amount: number): void {
   const result = applyDamage(
     { hp: target.currentHp, defense: target.currentDefense },
     amount,
@@ -224,24 +231,13 @@ function damageCreature(draft: MatchState, owner: PlayerState, target: CreatureO
   )
   target.currentHp = result.hp
   target.currentDefense = result.defense
-  if (target.currentHp <= 0) destroyCreature(owner, target)
-}
-
-/** Players have no defense: attack damage goes straight to HP. */
-function damagePlayer(draft: MatchState, playerIndex: PlayerIndex, amount: number): void {
-  const player = draft.players[playerIndex]
-  player.hp = Math.max(0, player.hp - amount)
-  if (player.hp <= 0) {
-    draft.winner = opponentOf(playerIndex)
-    draft.phase = 'gameOver'
-  }
 }
 
 export function attack(state: MatchState, attackerUid: number, target: AttackTarget): ActionResult {
   const err = validateAttack(state, attackerUid, target)
   if (err) return fail(err)
 
-  const draft = structuredClone(state)
+  const draft = startDraft(state)
   const defenderIndex = opponentOf(draft.activePlayer)
   const attacker = findCreature(draft.players[draft.activePlayer], attackerUid)!
   const amount = attacker.card.attack ?? 0
@@ -251,7 +247,8 @@ export function attack(state: MatchState, attackerUid: number, target: AttackTar
     damagePlayer(draft, defenderIndex, amount)
   } else {
     const defender = draft.players[defenderIndex]
-    damageCreature(draft, defender, findCreature(defender, target.uid)!, amount)
+    damageCreature(draft, findCreature(defender, target.uid)!, amount)
+    resolveDeaths(draft)
   }
   return success(draft)
 }
@@ -262,8 +259,11 @@ export function endTurn(state: MatchState): ActionResult {
   const over = gameOverError(state)
   if (over) return fail(over)
 
-  const draft = structuredClone(state)
+  const draft = startDraft(state)
   passTurn(draft)
+  // The new active player's creatures fire their startOfTurn effects, in board order.
+  const active = draft.players[draft.activePlayer]
+  fireTrigger(draft, 'startOfTurn', draft.activePlayer, active.creatures.map((c) => c.uid))
   return success(draft)
 }
 

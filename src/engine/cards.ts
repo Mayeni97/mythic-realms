@@ -2,10 +2,21 @@
 // If any card is broken, loading fails with a list of every problem found.
 
 import rawCards from '../data/cards.json'
-import type { ArtStatus, Card, CardType, Element, Keyword, Rarity } from './types'
+import type {
+  ArtStatus,
+  Card,
+  CardEffect,
+  CardType,
+  EffectAction,
+  EffectTarget,
+  EffectTrigger,
+  Element,
+  Keyword,
+  Rarity,
+} from './types'
 
 /**
- * Highest HP + attack + defense a creature may have at each mana cost (spec section 7).
+ * Highest power (HP + attack + defense + effect cost) a creature may have at each mana cost (spec section 7).
  * Costs 1, 3, 6 and 8 come from the spec; 2, 4 and 5 are estimates between them.
  */
 export const POWER_BUDGETS: Readonly<Record<number, number>> = {
@@ -25,9 +36,36 @@ const ART_STATUSES: readonly ArtStatus[] = ['placeholder', 'approved']
 /** Milestone C allows only these keywords. More are unlocked in later milestones. */
 const ALLOWED_KEYWORDS: readonly Keyword[] = ['Charge', 'Flying', 'Guard']
 
-/** Total stat points of a creature: HP + attack + defense. */
+const TRIGGERS: readonly EffectTrigger[] = ['onSummon', 'onDeath', 'startOfTurn']
+const ACTIONS: readonly EffectAction[] = ['dealDamage', 'heal', 'drawCards', 'restoreDefense']
+const TARGETS: readonly EffectTarget[] = [
+  'self',
+  'enemyPlayer',
+  'ownerPlayer',
+  'randomEnemyCreature',
+  'allEnemyCreatures',
+  'allFriendlyCreatures',
+]
+const PLAYER_TARGETS: readonly EffectTarget[] = ['enemyPlayer', 'ownerPlayer']
+const ALL_CREATURE_TARGETS: readonly EffectTarget[] = ['allEnemyCreatures', 'allFriendlyCreatures']
+
+/**
+ * Budget points one effect costs:
+ *   - each point of damage, heal or restore costs 1, and each card drawn costs 2,
+ *   - doubled if it hits all enemy or all friendly creatures,
+ *   - doubled if it fires at the start of every turn.
+ */
+export function effectCost(effect: CardEffect): number {
+  let cost = effect.action === 'drawCards' ? effect.amount * 2 : effect.amount
+  if (ALL_CREATURE_TARGETS.includes(effect.target)) cost *= 2
+  if (effect.trigger === 'startOfTurn') cost *= 2
+  return cost
+}
+
+/** Total power of a creature: HP + attack + defense + the cost of its effects. */
 export function powerOf(card: Card): number {
-  return (card.hp ?? 0) + (card.attack ?? 0) + (card.defense ?? 0)
+  const stats = (card.hp ?? 0) + (card.attack ?? 0) + (card.defense ?? 0)
+  return stats + card.effects.reduce((sum, effect) => sum + effectCost(effect), 0)
 }
 
 // ---------- Small checking helpers ----------
@@ -44,6 +82,26 @@ function isWholeNumber(value: unknown): value is number {
 
 function isOneOf<T extends string>(value: unknown, allowed: readonly T[]): value is T {
   return isString(value) && (allowed as readonly string[]).includes(value)
+}
+
+/** Check one effect. Returns a list of problems (empty means the effect is fine). */
+function checkEffect(value: unknown): string[] {
+  if (typeof value !== 'object' || value === null) return ['must be an object']
+  const effect = value as RawCard
+  const problems: string[] = []
+  if (!isOneOf(effect.trigger, TRIGGERS)) problems.push(`"trigger" must be one of ${TRIGGERS.join(', ')}`)
+  if (!isOneOf(effect.action, ACTIONS)) problems.push(`"action" must be one of ${ACTIONS.join(', ')}`)
+  if (!isOneOf(effect.target, TARGETS)) problems.push(`"target" must be one of ${TARGETS.join(', ')}`)
+  if (!isWholeNumber(effect.amount) || effect.amount === 0) problems.push('"amount" must be a whole number of 1 or more')
+
+  // Combinations that make no sense: only players draw cards, and only creatures have defense.
+  if (effect.action === 'drawCards' && !isOneOf(effect.target, PLAYER_TARGETS)) {
+    problems.push('"drawCards" must target enemyPlayer or ownerPlayer')
+  }
+  if (effect.action === 'restoreDefense' && isOneOf(effect.target, PLAYER_TARGETS)) {
+    problems.push('"restoreDefense" must target creatures, since players have no defense')
+  }
+  return problems
 }
 
 /** Check one card on its own. Returns a list of problems (empty means the card is fine). */
@@ -73,8 +131,12 @@ function checkCard(raw: RawCard): string[] {
     }
   }
 
-  if (!('effect' in raw) || (raw.effect !== null && typeof raw.effect !== 'object')) {
-    problems.push('"effect" must be an object or null')
+  if (!Array.isArray(raw.effects)) {
+    problems.push('"effects" must be a list')
+  } else {
+    raw.effects.forEach((effect: unknown, index) => {
+      for (const problem of checkEffect(effect)) problems.push(`effect #${index + 1}: ${problem}`)
+    })
   }
 
   if (!Array.isArray(raw.fusionOf) || !raw.fusionOf.every(isString)) {
@@ -86,9 +148,11 @@ function checkCard(raw: RawCard): string[] {
   // Creatures need stats, and those stats must fit the power budget for their cost.
   if (raw.type === 'creature') {
     const statsOk = ['hp', 'attack', 'defense'].every((field) => isWholeNumber(raw[field]))
+    // Effect costs count toward power, so the budget can only be checked once the effects are valid.
+    const effectsOk = Array.isArray(raw.effects) && raw.effects.every((e) => checkEffect(e).length === 0)
     if (!statsOk) {
       problems.push('creatures need whole number "hp", "attack" and "defense"')
-    } else if (isWholeNumber(raw.cost)) {
+    } else if (isWholeNumber(raw.cost) && effectsOk) {
       const budget = POWER_BUDGETS[raw.cost]
       const power = powerOf(raw as unknown as Card)
       if (budget === undefined) {

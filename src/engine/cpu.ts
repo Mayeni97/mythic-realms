@@ -124,8 +124,8 @@ export function playCpuAction(state: MatchState): CpuMove | null {
   const choice = chooseAction(state)
   if (!choice) return null
   const { action, rngState } = choice
-  const result = applyAction(state, action)
-  // applyAction returns a fresh copy, so updating it does not touch the input state.
-  if (result.ok) result.state.rngState = rngState
+  // Store the tie-break random state first, so random effect targets during the
+  // move carry on from it instead of reusing the same numbers. The input state is not changed.
+  const result = applyAction({ ...state, rngState }, action)
   return { action, result }
 }

@@ -17,8 +17,42 @@ export type Keyword =
   | 'Exhausted'
 export type ArtStatus = 'placeholder' | 'approved'
 
-/** Structured effect data the engine will run. Shape is defined in a later milestone. */
-export type CardEffect = Record<string, unknown>
+// ---------- Card effects (Milestone E3) ----------
+
+/** When an effect fires. */
+export type EffectTrigger =
+  /** The card enters the board, by summoning or by evolving. */
+  | 'onSummon'
+  /** The card goes to the graveyard from 0 HP. */
+  | 'onDeath'
+  /** The start of its owner's turn, while it is on the board. */
+  | 'startOfTurn'
+
+/** What an effect does. */
+export type EffectAction =
+  | 'dealDamage'
+  /** Heal, but never above max HP. */
+  | 'heal'
+  | 'drawCards'
+  /** Restore defense, but never above max defense. */
+  | 'restoreDefense'
+
+/** Who an effect hits. Picked automatically, no clicking. */
+export type EffectTarget =
+  | 'self'
+  | 'enemyPlayer'
+  | 'ownerPlayer'
+  | 'randomEnemyCreature'
+  | 'allEnemyCreatures'
+  | 'allFriendlyCreatures'
+
+/** One effect on a card, for example "onSummon: dealDamage 1 to randomEnemyCreature". */
+export interface CardEffect {
+  trigger: EffectTrigger
+  action: EffectAction
+  target: EffectTarget
+  amount: number
+}
 
 export interface Card {
   id: string
@@ -33,8 +67,10 @@ export interface Card {
   attack?: number
   defense?: number
   keywords: Keyword[]
+  /** Hand written ability text (keywords). Effect lines are added from `effects` by the UI. */
   effectText: string
-  effect: CardEffect | null
+  /** The card's effects, in the order they fire. Empty for most cards. */
+  effects: CardEffect[]
   /** Card id, or '' if it does not evolve from anything. */
   evolvesFrom: string
   /** Two card ids, or [] if it is not a fusion result. */
@@ -122,7 +158,29 @@ export interface MatchState {
   rngState: number
   winner: PlayerIndex | null
   settings: Settings
+  /** Every effect that fired during the latest action, in order. Cleared at the start of each action. */
+  effectLog: EffectLogEntry[]
 }
+
+/** Who an effect was applied to, for the log. Creature names are kept, since the creature may be gone. */
+export type EffectLogTarget =
+  | { kind: 'player'; player: PlayerIndex }
+  | { kind: 'creature'; owner: PlayerIndex; name: string }
+
+/** One line of the effect log, for example "Ember Imp dealt 1 damage to Tide Sprite". */
+export type EffectLogEntry =
+  | {
+      kind: 'effect'
+      /** Name of the card the effect belongs to. */
+      source: string
+      owner: PlayerIndex
+      action: EffectAction
+      target: EffectLogTarget
+      /** How much actually happened: damage dealt, HP healed, cards drawn, defense restored. */
+      amount: number
+    }
+  /** The chain went deeper than the step limit and the rest was skipped. */
+  | { kind: 'chainStopped'; limit: number }
 
 // ---------- Actions and results ----------
 

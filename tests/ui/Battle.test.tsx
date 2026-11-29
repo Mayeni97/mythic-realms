@@ -106,7 +106,7 @@ describe('Battle', () => {
 
     await waitFor(() => expect(screen.getByLabelText('Active player').textContent).toBe("Player's turn"))
     expect(screen.getByText('Turn 3')).toBeTruthy()
-    expect(screen.getByLabelText('CPU log').textContent).toBe('CPU ended its turn')
+    expect(screen.getByLabelText('Battle log').textContent).toBe('CPU ended its turn')
   })
 
   it('ignores clicks during the CPU turn', () => {
@@ -127,12 +127,12 @@ describe('Battle', () => {
     expect(container.querySelectorAll('.hand .card').length).toBe(handSize)
   })
 
-  it('keeps the CPU log readable by screen readers while the board is locked', async () => {
+  it('keeps the battle log readable by screen readers while the board is locked', async () => {
     const { container } = render(<Battle cpuDelayMs={0} />)
     fireEvent.click(screen.getByRole('button', { name: 'End turn' }))
 
     // Wait for the CPU's first move to be logged, while it is still the CPU's turn.
-    const log = screen.getByRole('log', { name: 'CPU log' })
+    const log = screen.getByRole('log', { name: 'Battle log' })
     await waitFor(() => expect(log.textContent).not.toBe(''))
 
     expect(log.closest('[inert]')).toBeNull()
@@ -323,7 +323,7 @@ describe('Battle evolve', () => {
     try {
       render(<Battle initialState={state} cpuDelayMs={100} />)
       await act(() => vi.advanceTimersByTimeAsync(100))
-      expect(screen.getByLabelText('CPU log').textContent).toBe('CPU evolved Young Fire Drake into Fire Drake')
+      expect(screen.getByLabelText('Battle log').textContent).toBe('CPU evolved Young Fire Drake into Fire Drake')
     } finally {
       vi.useRealTimers()
     }
@@ -349,5 +349,30 @@ describe('Battle evolve', () => {
 
     fireEvent.click(enemySide.getByLabelText(TIDE_GUARD.name))
     expect(screen.getByRole('status').textContent).toBe('You must attack a Guard creature first.')
+  })
+
+  it("shows effect lines in the battle log for the player's own move", () => {
+    const state = newBattle()
+    const imp = getCard('fire-ember-imp') // costs 1; on summon, 1 damage to a random enemy creature
+    const enemy = getCard('fire-young-fire-drake')
+    placeCreature(state, 1, enemy)
+    state.players[0].hand.push({ uid: 9999, card: imp })
+    render(<Battle initialState={state} />)
+
+    const copies = within(screen.getByLabelText('Hand')).getAllByLabelText(imp.name)
+    fireEvent.click(copies[copies.length - 1])
+
+    expect(screen.getByRole('log', { name: 'Battle log' }).textContent).toBe(`${imp.name} dealt 1 damage to ${enemy.name}`)
+  })
+
+  it("shows the CPU's start of turn effects in the battle log", () => {
+    const state = newBattle()
+    state.players[1].hp = 30
+    placeCreature(state, 1, getCard('light-unicorn')) // start of its owner's turn: heal its owner 1
+    render(<Battle initialState={state} cpuDelayMs={60_000} />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'End turn' }))
+
+    expect(screen.getByRole('log', { name: 'Battle log' }).textContent).toBe('Unicorn healed CPU by 1')
   })
 })
