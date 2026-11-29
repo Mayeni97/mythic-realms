@@ -16,6 +16,7 @@ import {
 } from '../engine'
 import type { CardHighlight } from './Card'
 import { describeCpuMove } from './cpuLog'
+import { describeEffectLog } from './effectText'
 import { hasSeenGuide, markGuideSeen } from './guideStorage'
 import { Hand } from './Hand'
 import { HowToPlay } from './HowToPlay'
@@ -32,6 +33,11 @@ const PLAYER_LABELS: Record<PlayerIndex, string> = { 0: 'Player', 1: 'CPU' }
 
 /** Pause between CPU moves, so the player can follow what it does. */
 export const CPU_DELAY_MS = 800
+
+/** The effects that fired during the latest action, as log lines. */
+function effectLines(state: MatchState): string[] {
+  return state.effectLog.map((entry) => describeEffectLog(entry, PLAYER_LABELS))
+}
 
 function sameTarget(a: AttackTarget, b: AttackTarget): boolean {
   if (a.kind === 'player' || b.kind === 'player') return a.kind === b.kind
@@ -72,7 +78,8 @@ export function Battle({ initialState, cpuDelayMs = CPU_DELAY_MS }: BattleProps)
   /** An evolve card that could evolve more than one creature, waiting for the player to pick one. */
   const [evolveCardUid, setEvolveCardUid] = useState<number | null>(null)
   const [message, setMessage] = useState<string | null>(null)
-  const [cpuLog, setCpuLog] = useState<string>('')
+  /** The battle log: the latest CPU move and the effects that fired, for either player. */
+  const [battleLog, setBattleLog] = useState<string[]>([])
   /** The How to Play guide opens by itself on the first visit only. */
   const [guideOpen, setGuideOpen] = useState(() => !hasSeenGuide())
   const closeGuide = useCallback(() => setGuideOpen(false), [])
@@ -115,7 +122,7 @@ export function Battle({ initialState, cpuDelayMs = CPU_DELAY_MS }: BattleProps)
       const { action, result } = move
       if (result.ok) {
         setState(result.state)
-        setCpuLog(describeCpuMove(state, action))
+        setBattleLog([describeCpuMove(state, action), ...effectLines(result.state)])
         return
       }
       // Should never happen, but never leave the game stuck on the CPU's turn.
@@ -163,6 +170,8 @@ export function Battle({ initialState, cpuDelayMs = CPU_DELAY_MS }: BattleProps)
     if (result.ok) {
       setState(result.state)
       setMessage(null)
+      // Show the effects your move caused. A move without effects leaves the log as it was.
+      if (result.state.effectLog.length > 0) setBattleLog(effectLines(result.state))
     } else {
       setMessage(result.error.message)
     }
@@ -256,15 +265,15 @@ export function Battle({ initialState, cpuDelayMs = CPU_DELAY_MS }: BattleProps)
     setAttackerUid(null)
     setEvolveCardUid(null)
     setMessage(null)
-    setCpuLog('')
+    setBattleLog([])
     clearSeedFromAddress()
   }
 
   return (
     <main className="battle">
       {/* Both board parts are locked during the CPU's turn and under the victory
-          popup: no clicks, no Tab. The CPU log sits between them, outside the
-          lock, so screen readers can still announce each CPU move. */}
+          popup: no clicks, no Tab. The battle log sits between them, outside the
+          lock, so screen readers can still announce each move and effect. */}
       <div className="board" inert={locked}>
         {renderSide(CPU, 'top')}
         <TurnBar
@@ -275,8 +284,10 @@ export function Battle({ initialState, cpuDelayMs = CPU_DELAY_MS }: BattleProps)
         />
       </div>
 
-      <div className="cpu-log" role="log" aria-label="CPU log">
-        {cpuLog}
+      <div className="battle-log" role="log" aria-label="Battle log">
+        {battleLog.map((line, i) => (
+          <div key={i}>{line}</div>
+        ))}
       </div>
 
       <div className="board" inert={locked}>

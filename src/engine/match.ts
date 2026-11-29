@@ -64,6 +64,7 @@ export function createMatch(
     rngState: shuffledB.state,
     winner: null,
     settings,
+    effectLog: [],
   }
   startTurn(state)
   return state

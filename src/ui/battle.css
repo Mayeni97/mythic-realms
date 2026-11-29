@@ -10,7 +10,7 @@
   gap: 8px;
 }
 
-/* The board is split in two locked parts, with the CPU log between them. */
+/* The board is split in two locked parts, with the battle log between them. */
 .board {
   display: flex;
   flex-direction: column;
@@ -133,7 +133,7 @@
   cursor: pointer;
 }
 
-.cpu-log {
+.battle-log {
   min-height: 1.4em;
   text-align: center;
   font-style: italic;
@@ -325,8 +325,14 @@
   line-height: 1.2em;
   overflow: hidden;
   display: -webkit-box;
-  -webkit-line-clamp: 2;
+  /* Room for keywords plus effect lines; the full text is in the hover tooltip. */
+  -webkit-line-clamp: 4;
   -webkit-box-orient: vertical;
+}
+
+/* One line per card effect, under the keywords. */
+.effect-line {
+  display: block;
 }
 
 .card-type {

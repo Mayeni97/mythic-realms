@@ -61,4 +61,11 @@ describe('Card', () => {
     expect(screen.getByLabelText(SKY_WARDEN.name).className).toContain('keyword-guard')
     expect(screen.getByRole('img', { name: 'Flying' })).toBeTruthy()
   })
+
+  it('shows each effect as one short line in the ability text', () => {
+    const imp = getCard('fire-ember-imp')
+    render(<Card card={imp} />)
+
+    expect(screen.getByText('When summoned: deal 1 damage to a random enemy creature.')).toBeTruthy()
+  })
 })

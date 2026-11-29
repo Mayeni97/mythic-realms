@@ -14,7 +14,14 @@
       "Charge"
     ],
     "effectText": "Can attack the turn it is summoned.",
-    "effect": null,
+    "effects": [
+      {
+        "trigger": "onSummon",
+        "action": "dealDamage",
+        "target": "randomEnemyCreature",
+        "amount": 1
+      }
+    ],
     "evolvesFrom": "",
     "fusionOf": [],
     "artPrompt": "A tiny grinning fire imp with ember wings, leaping out of a crackling campfire, fantasy card art",
@@ -34,7 +41,7 @@
     "defense": 1,
     "keywords": [],
     "effectText": "",
-    "effect": null,
+    "effects": [],
     "evolvesFrom": "",
     "fusionOf": [],
     "artPrompt": "A small red drake hatchling breathing its first puff of flame on a volcanic ledge, fantasy card art",
@@ -56,7 +63,7 @@
       "Charge"
     ],
     "effectText": "Can attack the turn it is summoned.",
-    "effect": null,
+    "effects": [],
     "evolvesFrom": "",
     "fusionOf": [],
     "artPrompt": "A lean wolf with a smoldering coat of ash and glowing cinder eyes, mid sprint, fantasy card art",
@@ -78,7 +85,7 @@
       "Flying"
     ],
     "effectText": "Flies over the battlefield.",
-    "effect": null,
+    "effects": [],
     "evolvesFrom": "fire-young-fire-drake",
     "fusionOf": [],
     "artPrompt": "A full grown red drake soaring above a lava river, wings trailing sparks, fantasy card art",
@@ -93,12 +100,19 @@
     "element": "Fire",
     "rarity": "Rare",
     "family": "Giant",
-    "hp": 9,
-    "attack": 9,
-    "defense": 4,
+    "hp": 8,
+    "attack": 7,
+    "defense": 3,
     "keywords": [],
     "effectText": "",
-    "effect": null,
+    "effects": [
+      {
+        "trigger": "onDeath",
+        "action": "dealDamage",
+        "target": "allEnemyCreatures",
+        "amount": 2
+      }
+    ],
     "evolvesFrom": "",
     "fusionOf": [],
     "artPrompt": "A towering giant of cracked black rock with molten magma flowing through its veins, fantasy card art",
@@ -118,7 +132,7 @@
     "defense": 0,
     "keywords": [],
     "effectText": "",
-    "effect": null,
+    "effects": [],
     "evolvesFrom": "",
     "fusionOf": [],
     "artPrompt": "A playful water sprite made of swirling sea foam, dancing on a breaking wave, fantasy card art",
@@ -133,14 +147,21 @@
     "element": "Water",
     "rarity": "Common",
     "family": "Merfolk",
-    "hp": 3,
+    "hp": 2,
     "attack": 1,
     "defense": 2,
     "keywords": [
       "Guard"
     ],
     "effectText": "Protects its allies from attack.",
-    "effect": null,
+    "effects": [
+      {
+        "trigger": "startOfTurn",
+        "action": "restoreDefense",
+        "target": "self",
+        "amount": 1
+      }
+    ],
     "evolvesFrom": "",
     "fusionOf": [],
     "artPrompt": "A merfolk sentinel holding a coral shield in front of a glowing reef, fantasy card art",
@@ -160,7 +181,7 @@
     "defense": 2,
     "keywords": [],
     "effectText": "",
-    "effect": null,
+    "effects": [],
     "evolvesFrom": "",
     "fusionOf": [],
     "artPrompt": "A young blue sea serpent coiling through kelp in sunlit shallow water, fantasy card art",
@@ -180,7 +201,7 @@
     "defense": 3,
     "keywords": [],
     "effectText": "",
-    "effect": null,
+    "effects": [],
     "evolvesFrom": "",
     "fusionOf": [],
     "artPrompt": "A pale kraken with frost covered tentacles rising through cracked sea ice, fantasy card art",
@@ -195,12 +216,19 @@
     "element": "Water",
     "rarity": "Uncommon",
     "family": "Serpent",
-    "hp": 8,
-    "attack": 6,
+    "hp": 7,
+    "attack": 5,
     "defense": 4,
     "keywords": [],
     "effectText": "",
-    "effect": null,
+    "effects": [
+      {
+        "trigger": "onSummon",
+        "action": "drawCards",
+        "target": "ownerPlayer",
+        "amount": 1
+      }
+    ],
     "evolvesFrom": "water-young-sea-serpent",
     "fusionOf": [],
     "artPrompt": "A massive sea serpent bursting from a stormy ocean, scales shining teal, fantasy card art",
@@ -220,7 +248,7 @@
     "defense": 1,
     "keywords": [],
     "effectText": "",
-    "effect": null,
+    "effects": [],
     "evolvesFrom": "",
     "fusionOf": [],
     "artPrompt": "A knee high golem made of stacked river pebbles with moss on its shoulders, fantasy card art",
@@ -240,7 +268,7 @@
     "defense": 1,
     "keywords": [],
     "effectText": "",
-    "effect": null,
+    "effects": [],
     "evolvesFrom": "",
     "fusionOf": [],
     "artPrompt": "A stocky wild boar with a back covered in bramble thorns, charging through a forest, fantasy card art",
@@ -262,7 +290,7 @@
       "Guard"
     ],
     "effectText": "Protects its allies from attack.",
-    "effect": null,
+    "effects": [],
     "evolvesFrom": "",
     "fusionOf": [],
     "artPrompt": "A young golem of rough grey stone standing protectively in a mountain pass, fantasy card art",
@@ -284,7 +312,7 @@
       "Guard"
     ],
     "effectText": "Protects its allies from attack.",
-    "effect": null,
+    "effects": [],
     "evolvesFrom": "earth-young-stone-golem",
     "fusionOf": [],
     "artPrompt": "A huge stone golem with glowing green runes carved into its granite body, fantasy card art",
@@ -299,12 +327,19 @@
     "element": "Earth",
     "rarity": "Rare",
     "family": "Giant",
-    "hp": 10,
-    "attack": 7,
-    "defense": 5,
+    "hp": 9,
+    "attack": 5,
+    "defense": 4,
     "keywords": [],
     "effectText": "",
-    "effect": null,
+    "effects": [
+      {
+        "trigger": "startOfTurn",
+        "action": "heal",
+        "target": "self",
+        "amount": 2
+      }
+    ],
     "evolvesFrom": "",
     "fusionOf": [],
     "artPrompt": "A colossal beast whose back is a rocky mountain ridge covered in pine trees, fantasy card art",
@@ -326,7 +361,7 @@
       "Flying"
     ],
     "effectText": "Flies over the battlefield.",
-    "effect": null,
+    "effects": [],
     "evolvesFrom": "",
     "fusionOf": [],
     "artPrompt": "A small sparrow riding a visible swirl of wind over a grassy hill, fantasy card art",
@@ -348,7 +383,7 @@
       "Flying"
     ],
     "effectText": "Flies over the battlefield.",
-    "effect": null,
+    "effects": [],
     "evolvesFrom": "",
     "fusionOf": [],
     "artPrompt": "A fluffy young griffin taking its first flight from a cliffside nest, fantasy card art",
@@ -370,7 +405,7 @@
       "Charge"
     ],
     "effectText": "Can attack the turn it is summoned.",
-    "effect": null,
+    "effects": [],
     "evolvesFrom": "",
     "fusionOf": [],
     "artPrompt": "A spinning whirlwind of sand and dust with two bright eyes, racing across a desert, fantasy card art",
@@ -392,7 +427,7 @@
       "Flying"
     ],
     "effectText": "Flies over the battlefield.",
-    "effect": null,
+    "effects": [],
     "evolvesFrom": "wind-young-griffin",
     "fusionOf": [],
     "artPrompt": "A proud adult griffin with golden feathers diving through the clouds, fantasy card art",
@@ -408,13 +443,20 @@
     "rarity": "Uncommon",
     "family": "Bird",
     "hp": 7,
-    "attack": 7,
+    "attack": 6,
     "defense": 3,
     "keywords": [
       "Flying"
     ],
     "effectText": "Flies over the battlefield.",
-    "effect": null,
+    "effects": [
+      {
+        "trigger": "onSummon",
+        "action": "dealDamage",
+        "target": "enemyPlayer",
+        "amount": 2
+      }
+    ],
     "evolvesFrom": "",
     "fusionOf": [],
     "artPrompt": "A gigantic bird with storm cloud feathers and lightning crackling across its wings, fantasy card art",
@@ -434,7 +476,7 @@
     "defense": 1,
     "keywords": [],
     "effectText": "",
-    "effect": null,
+    "effects": [],
     "evolvesFrom": "",
     "fusionOf": [],
     "artPrompt": "A young robed acolyte holding a small glowing lantern at sunrise, fantasy card art",
@@ -454,7 +496,7 @@
     "defense": 2,
     "keywords": [],
     "effectText": "",
-    "effect": null,
+    "effects": [],
     "evolvesFrom": "",
     "fusionOf": [],
     "artPrompt": "A white foal with a short shimmering horn in a meadow full of light, fantasy card art",
@@ -476,7 +518,7 @@
       "Guard"
     ],
     "effectText": "Protects its allies from attack.",
-    "effect": null,
+    "effects": [],
     "evolvesFrom": "",
     "fusionOf": [],
     "artPrompt": "A knight in silver armor raising a radiant tower shield, fantasy card art",
@@ -491,12 +533,19 @@
     "element": "Light",
     "rarity": "Uncommon",
     "family": "Unicorn",
-    "hp": 6,
-    "attack": 5,
+    "hp": 5,
+    "attack": 4,
     "defense": 3,
     "keywords": [],
     "effectText": "",
-    "effect": null,
+    "effects": [
+      {
+        "trigger": "startOfTurn",
+        "action": "heal",
+        "target": "ownerPlayer",
+        "amount": 1
+      }
+    ],
     "evolvesFrom": "light-young-unicorn",
     "fusionOf": [],
     "artPrompt": "A majestic white unicorn rearing up, its long horn glowing with golden light, fantasy card art",
@@ -518,7 +567,7 @@
       "Flying"
     ],
     "effectText": "Flies over the battlefield.",
-    "effect": null,
+    "effects": [],
     "evolvesFrom": "",
     "fusionOf": [],
     "artPrompt": "A six winged seraph made of pure light hovering above a cathedral of clouds, fantasy card art",
@@ -540,7 +589,7 @@
       "Flying"
     ],
     "effectText": "Flies over the battlefield.",
-    "effect": null,
+    "effects": [],
     "evolvesFrom": "",
     "fusionOf": [],
     "artPrompt": "A small bat with purple glowing eyes flitting through a dark cave, fantasy card art",
@@ -560,7 +609,7 @@
     "defense": 1,
     "keywords": [],
     "effectText": "",
-    "effect": null,
+    "effects": [],
     "evolvesFrom": "",
     "fusionOf": [],
     "artPrompt": "A small hooded wisp of shadow with pale eyes drifting through a misty graveyard, fantasy card art",
@@ -582,7 +631,7 @@
       "Charge"
     ],
     "effectText": "Can attack the turn it is summoned.",
-    "effect": null,
+    "effects": [],
     "evolvesFrom": "",
     "fusionOf": [],
     "artPrompt": "A black panther made of living shadow pouncing from a moonlit alley, fantasy card art",
@@ -604,7 +653,7 @@
       "Flying"
     ],
     "effectText": "Flies over the battlefield.",
-    "effect": null,
+    "effects": [],
     "evolvesFrom": "shadow-young-wraith",
     "fusionOf": [],
     "artPrompt": "A tall tattered wraith with flowing dark robes soaring over a ruined tower, fantasy card art",
@@ -619,12 +668,19 @@
     "element": "Shadow",
     "rarity": "Rare",
     "family": "Horror",
-    "hp": 9,
-    "attack": 10,
-    "defense": 3,
+    "hp": 8,
+    "attack": 9,
+    "defense": 2,
     "keywords": [],
     "effectText": "",
-    "effect": null,
+    "effects": [
+      {
+        "trigger": "onDeath",
+        "action": "dealDamage",
+        "target": "enemyPlayer",
+        "amount": 3
+      }
+    ],
     "evolvesFrom": "",
     "fusionOf": [],
     "artPrompt": "A many eyed creature emerging from a swirling black void, tendrils of darkness around it, fantasy card art",

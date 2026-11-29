@@ -1,6 +1,6 @@
 // Simple creatures used ONLY by the tests. Real cards go in src/data/cards.json (Milestone C).
 
-import type { Card, Element, Keyword } from '../../src/engine'
+import type { Card, CardEffect, Element, Keyword } from '../../src/engine'
 
 interface CreatureStats {
   id: string
@@ -11,16 +11,19 @@ interface CreatureStats {
   attack: number
   defense: number
   keywords?: Keyword[]
+  effects?: CardEffect[]
+  evolvesFrom?: string
 }
 
-function testCreature(stats: CreatureStats): Card {
+/** Build a test creature. Leave out keywords and effects for a plain creature. */
+export function testCreature(stats: CreatureStats): Card {
   return {
     type: 'creature',
     rarity: 'Common',
     family: 'Test',
     keywords: [],
     effectText: '',
-    effect: null,
+    effects: [],
     evolvesFrom: '',
     fusionOf: [],
     artPrompt: '',
