@@ -131,11 +131,14 @@ export function chooseAction(state: MatchState): CpuChoice | null {
  */
 function chooseTrapResponse(view: MatchState, pending: PendingTrap): Action {
   const enemy = opponentOf(pending.defender)
+  const onBoard = (state: MatchState) => state.players[enemy].creatures.some((c) => c.uid === pending.triggeringUid)
+  // Only a creature that is there now can be destroyed by the trap.
+  const aliveBefore = onBoard(view)
   for (const trapUid of pending.trapUids) {
     const result = applyAction(view, { type: 'respondToTrap', trapUid })
     if (!result.ok) continue
     const cancelled = result.state.effectLog.some((e) => e.kind === 'effect' && e.action === 'cancelAttack')
-    const destroyed = !result.state.players[enemy].creatures.some((c) => c.uid === pending.triggeringUid)
+    const destroyed = aliveBefore && !onBoard(result.state)
     if (cancelled || destroyed) return { type: 'respondToTrap', trapUid }
   }
   return { type: 'respondToTrap', trapUid: null }

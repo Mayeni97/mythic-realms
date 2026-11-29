@@ -134,7 +134,8 @@ export function summonCreature(state: MatchState, cardUid: number): ActionResult
     equipment: [],
   })
   fireTrigger(draft, 'onSummon', draft.activePlayer, [instance.uid])
-  if (findCreature(player, instance.uid)) offerTraps(draft, 'onEnemySummon', instance.uid, null)
+  // Offered even if its own onSummon effect destroyed it: the summon still happened.
+  offerTraps(draft, 'onEnemySummon', instance.uid, null)
   return success(draft)
 }
 
@@ -206,7 +207,8 @@ export function evolveCreature(state: MatchState, cardUid: number, targetUid: nu
   player.graveyard.push({ uid: earlier.uid, card: earlier.card })
   // Entering the board by evolving counts as being summoned, for its own effects and for enemy traps.
   fireTrigger(draft, 'onSummon', draft.activePlayer, [instance.uid])
-  if (findCreature(player, instance.uid)) offerTraps(draft, 'onEnemySummon', instance.uid, null)
+  // Offered even if its own onSummon effect destroyed it: the summon still happened.
+  offerTraps(draft, 'onEnemySummon', instance.uid, null)
   return success(draft)
 }
 

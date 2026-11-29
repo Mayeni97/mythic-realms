@@ -288,6 +288,17 @@ describe('validateCards', () => {
     )
   })
 
+  it('rejects trap only parts on every card type that is not a trap', () => {
+    const galeSnare = TRAPS.find((c) => c.id === 'wind-gale-snare')!
+    expect(() => validateCards([structuredClone(galeSnare)])).not.toThrow() // still fine as a trap
+    for (const type of ['equipment', 'environment']) {
+      const asOther = { ...structuredClone(galeSnare), type }
+      expect(() => validateCards([asOther]), type).toThrow('only traps can use the "onEnemyAttack" and "onEnemySummon" triggers')
+      expect(() => validateCards([asOther]), type).toThrow('only traps can target "triggeringCreature"')
+      expect(() => validateCards([asOther]), type).toThrow('only traps can use "cancelAttack"')
+    }
+  })
+
   it('rejects a bad stat on a card that is not a creature', () => {
     expect(() => validateCards([goodCard({ type: 'equipment', hp: 'bad' })])).toThrow('"hp" must be a whole number')
   })

@@ -195,7 +195,6 @@ function checkCard(raw: RawCard): string[] {
     statsOk = ['hp', 'attack', 'defense'].every((field) => isWholeNumber(raw[field]))
     if (!statsOk) problems.push('creatures need whole number "hp", "attack" and "defense"')
     if (effects.some((e) => e.trigger === 'onCast')) problems.push('only spells can use the "onCast" trigger')
-    problems.push(...trapOnlyProblems(effects))
   } else if (raw.type === 'spell') {
     // Spells have no body: no stats, at least one effect, all onCast, and nothing aimed at "self".
     for (const field of ['hp', 'attack', 'defense']) {
@@ -204,7 +203,6 @@ function checkCard(raw: RawCard): string[] {
     if (allEffects.length === 0) problems.push('spells need at least one effect')
     if (effects.some((e) => e.trigger !== 'onCast')) problems.push('spell effects must use the "onCast" trigger')
     if (effects.some((e) => e.target === 'self')) problems.push('spells cannot target "self", since they leave no body')
-    problems.push(...trapOnlyProblems(effects))
   } else if (raw.type === 'trap') {
     // Traps have no body either, and all their effects share one trap trigger: they fire once.
     for (const field of ['hp', 'attack', 'defense']) {
@@ -225,6 +223,9 @@ function checkCard(raw: RawCard): string[] {
       }
     }
   }
+
+  // Trap triggers, triggeringCreature and cancelAttack belong to traps alone, whatever the other type.
+  if (raw.type !== 'trap') problems.push(...trapOnlyProblems(effects))
 
   // Creatures, spells and traps must fit the power budget for their cost (spells and traps get a bonus point).
   const budgeted = raw.type === 'creature' || raw.type === 'spell' || raw.type === 'trap'

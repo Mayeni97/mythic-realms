@@ -20,14 +20,21 @@ import {
   type MatchState,
   type PlayerIndex,
 } from '../src/engine'
-import { SPROUT, STONE_GOLEM, TIDE_GUARD } from './fixtures/testCards'
+import { SPROUT, STONE_GOLEM, TIDE_GUARD, testCreature } from './fixtures/testCards'
 import { expectOk, giveToHand, newMatch, placeCreature } from './helpers'
 
 const GALE_SNARE = getCard('wind-gale-snare') // attack: cancel it
 const SPIKE_PIT = getCard('earth-spike-pit') // attack: 4 damage to the attacker
 const UNDERTOW = getCard('water-undertow') // summon: 4 damage to that creature, draw 1
 const MIRROR_WARD = getCard('light-mirror-ward') // attack: cancel it, 3 damage to the attacker
+const EMBER_MINE = getCard('fire-ember-mine') // summon: 3 damage to all enemy creatures, then 2 to the enemy player
 const FIREBALL = getCard('fire-fireball')
+
+/** A creature whose own onSummon effect destroys it (it hits all friendly creatures, itself included). */
+const SELF_DESTRUCT = testCreature({
+  id: 'test-self-destruct', name: 'Test Self Destruct', cost: 1, element: 'Fire', hp: 1, attack: 1, defense: 0,
+  effects: [{ trigger: 'onSummon', action: 'dealDamage', target: 'allFriendlyCreatures', amount: 1 }],
+})
 
 let nextUid = 5000
 
@@ -133,6 +140,20 @@ describe('triggers', () => {
     const drake = giveToHand(state, 0, getCard('fire-fire-drake'))
     const evolved = play(state, { type: 'evolve', cardUid: drake, targetUid: young })
     expect(evolved.pendingTrap).toMatchObject({ trigger: 'onEnemySummon', triggeringUid: drake })
+  })
+
+  it('onEnemySummon still fires when the summoned creature destroyed itself', () => {
+    const state = setup()
+    const mine = armTrap(state, 1, EMBER_MINE)
+    const uid = giveToHand(state, 0, SELF_DESTRUCT)
+
+    const paused = play(state, { type: 'summon', cardUid: uid })
+    expect(paused.players[0].creatures).toEqual([]) // gone already
+    expect(paused.pendingTrap).toMatchObject({ trigger: 'onEnemySummon', triggeringUid: uid })
+
+    // Its creature damage has nothing to hit, but the 2 damage to the enemy player still lands.
+    const after = play(paused, respond(mine))
+    expect(after.players[0].hp).toBe(state.players[0].hp - 2)
   })
 
   it('does not fire for the wrong trigger', () => {
@@ -297,6 +318,15 @@ describe('CPU and traps', () => {
   it('chooses none when the trap would neither cancel nor destroy', () => {
     const { answer } = cpuAnswer(STONE_GOLEM, SPIKE_PIT) // 8 HP vs 4 damage
     expect(answer).toEqual(respond(null))
+  })
+
+  it('does not fire a trap at a summoned creature that was already gone', () => {
+    // Undertow's damage can't destroy a creature that destroyed itself, so it would be wasted.
+    const state = setup()
+    armTrap(state, 1, UNDERTOW)
+    const paused = play(state, { type: 'summon', cardUid: giveToHand(state, 0, SELF_DESTRUCT) })
+
+    expect(chooseAction(paused)?.action).toEqual(respond(null))
   })
 
   it('answers the trap choice through playCpuAction during your turn', () => {

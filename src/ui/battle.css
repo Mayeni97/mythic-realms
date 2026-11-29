@@ -115,6 +115,7 @@
   position: absolute;
   top: 0;
   left: calc(100% + 6px);
+  /* Above the board, but below the popup overlays (z-index 10). */
   z-index: 5;
 }
 .trap-popout.revealed .card {
@@ -400,6 +401,8 @@
 .victory-overlay {
   position: fixed;
   inset: 0;
+  /* Above everything on the board, including a peeked trap (z-index 5). */
+  z-index: 10;
   display: grid;
   place-items: center;
   background: rgba(10, 8, 16, 0.75);
@@ -431,6 +434,8 @@
 .guide-overlay {
   position: fixed;
   inset: 0;
+  /* Above everything on the board, including a peeked trap (z-index 5). */
+  z-index: 10;
   display: grid;
   place-items: center;
   background: rgba(10, 8, 16, 0.75);
@@ -462,6 +467,8 @@
 .trap-choice-overlay {
   position: fixed;
   inset: 0;
+  /* Above everything on the board, including a peeked trap (z-index 5). */
+  z-index: 10;
   display: grid;
   place-items: center;
   background: rgba(10, 8, 16, 0.75);

@@ -1,10 +1,12 @@
 // The trap choice popup. When an enemy action matches some of your traps, the
 // match pauses and this lists those traps face up, with a button for each and
 // a "Don't use a trap" button. It is modal: the first button gets keyboard
-// focus, Battle makes the board behind it inert, and the CPU waits for a choice.
+// focus, Tab stays inside it, Battle makes the board behind it inert, and the
+// CPU waits for a choice.
 
 import type { CardInstance } from '../engine'
 import { Card } from './Card'
+import { keepFocusInside } from './focusTrap'
 
 export interface TrapChoiceProps {
   /** What happened, for example "CPU's Cinder Wolf attacks your Tide Sprite". */
@@ -16,7 +18,13 @@ export interface TrapChoiceProps {
 
 export function TrapChoice({ prompt, traps, onChoose }: TrapChoiceProps) {
   return (
-    <div className="trap-choice-overlay" role="dialog" aria-modal="true" aria-labelledby="trap-choice-title">
+    <div
+      className="trap-choice-overlay"
+      onKeyDown={keepFocusInside}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="trap-choice-title"
+    >
       <div className="trap-choice-box">
         <h2 id="trap-choice-title">Use a trap?</h2>
         <p>{prompt}</p>
