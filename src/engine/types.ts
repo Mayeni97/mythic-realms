@@ -150,6 +150,8 @@ export type ErrorCode =
   | 'EXHAUSTED'
   | 'ALREADY_ATTACKED'
   | 'TARGET_NOT_FOUND'
+  /** Guard (or Flying Guard) is up, and this target is not one of those creatures. */
+  | 'MUST_TARGET_GUARD'
 
 export interface EngineError {
   code: ErrorCode

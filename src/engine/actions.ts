@@ -165,6 +165,30 @@ function canAttackError(attacker: CreatureOnBoard): EngineError | null {
   return null
 }
 
+function hasKeyword(creature: CreatureOnBoard, keyword: 'Guard' | 'Flying'): boolean {
+  return creature.card.keywords.includes(keyword)
+}
+
+/**
+ * Guard and Flying rules. Returns the creatures the attacker is forced to pick
+ * from, or null if it may target anything (the player or any creature).
+ *   - A Flying attacker is only blocked by creatures with both Guard and Flying.
+ *   - Any other attacker is blocked by every Guard creature.
+ */
+function forcedTargets(attacker: CreatureOnBoard, defender: PlayerState): CreatureOnBoard[] | null {
+  const guards = defender.creatures.filter((c) => hasKeyword(c, 'Guard'))
+  const blockers = hasKeyword(attacker, 'Flying') ? guards.filter((c) => hasKeyword(c, 'Flying')) : guards
+  return blockers.length > 0 ? blockers : null
+}
+
+function guardError(attacker: CreatureOnBoard, defender: PlayerState, target: AttackTarget): EngineError | null {
+  const forced = forcedTargets(attacker, defender)
+  if (!forced) return null
+  if (target.kind === 'creature' && forced.some((c) => c.uid === target.uid)) return null
+  const which = hasKeyword(attacker, 'Flying') ? 'a Flying Guard creature' : 'a Guard creature'
+  return error('MUST_TARGET_GUARD', `You must attack ${which} first.`)
+}
+
 export function validateAttack(
   state: MatchState,
   attackerUid: number,
@@ -183,7 +207,7 @@ export function validateAttack(
   if (target.kind === 'creature' && !findCreature(defender, target.uid)) {
     return error('TARGET_NOT_FOUND', `The opponent has no creature ${target.uid}.`)
   }
-  return null
+  return guardError(attacker, defender, target)
 }
 
 /** Move a creature (and its equipment) from the board to its owner's graveyard. */

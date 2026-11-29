@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { STARTER_CARDS, getCard } from '../../src/engine'
 import { Battle } from '../../src/ui/Battle'
 import { newBattle } from '../../src/ui/matchSetup'
+import { SPROUT, TEST_WALL, TIDE_GUARD } from '../fixtures/testCards'
 import { placeCreature } from '../helpers'
 
 afterEach(cleanup)
@@ -323,5 +324,27 @@ describe('Battle evolve', () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+
+  it('only highlights allowed targets past Guard and explains a wrong click', () => {
+    const state = newBattle()
+    placeCreature(state, 0, SPROUT)
+    placeCreature(state, 1, TEST_WALL)
+    placeCreature(state, 1, TIDE_GUARD)
+    render(<Battle initialState={state} />)
+    const enemySide = within(screen.getByRole('region', { name: 'CPU' }))
+    const enemyPanel = screen.getByLabelText('CPU stats')
+
+    const attacker = within(screen.getByRole('region', { name: 'Player' }))
+      .getAllByLabelText(SPROUT.name)
+      .find((el) => el.closest('.creature-slot'))!
+    fireEvent.click(attacker)
+
+    expect(enemySide.getByLabelText(TEST_WALL.name).className).toContain('highlight-target')
+    expect(enemySide.getByLabelText(TIDE_GUARD.name).className).not.toContain('highlight-target')
+    expect(enemyPanel.className).not.toContain('highlight-target')
+
+    fireEvent.click(enemySide.getByLabelText(TIDE_GUARD.name))
+    expect(screen.getByRole('status').textContent).toBe('You must attack a Guard creature first.')
   })
 })

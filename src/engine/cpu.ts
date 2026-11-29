@@ -2,7 +2,9 @@
 //   1. Evolve a creature on its board, into the most expensive evolved card it can afford.
 //   2. Summon the most expensive creature it can afford.
 //   3. Attack with the next creature that can: hit an enemy creature this one
-//      blow would destroy, otherwise the enemy player.
+//      blow would destroy, otherwise the enemy player. Guard and Flying are
+//      respected for free, since getLegalActions only lists allowed targets.
+//      If Guard blocks the player, it hits the weakest allowed creature.
 //   4. End the turn.
 // Once the match is over there is no legal move, so it returns null instead.
 // Ties are broken with the match's seeded random generator, so the same seed
@@ -83,8 +85,13 @@ function chooseAttack(state: MatchState, attacks: AttackAction[], rngState: numb
   const atPlayer = options.find((a) => a.target.kind === 'player')
   if (atPlayer) return { action: atPlayer, rngState }
 
-  // The player can't be targeted (for example a future Guard rule): hit any legal creature.
-  const { item, rngState: next } = pickOne(options, rngState)
+  // Guard blocks the player: hit the allowed creature with the least HP left,
+  // so it is closest to being destroyed next time.
+  const enemies = state.players[opponentOf(state.activePlayer)].creatures
+  const hpOf = ({ target }: AttackAction) =>
+    target.kind === 'creature' ? (enemies.find((c) => c.uid === target.uid)?.currentHp ?? 0) : 0
+  const lowest = Math.min(...options.map(hpOf))
+  const { item, rngState: next } = pickOne(options.filter((a) => hpOf(a) === lowest), rngState)
   return { action: item, rngState: next }
 }
 
