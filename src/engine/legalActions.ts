@@ -77,8 +77,9 @@ function attackActions(state: MatchState): Action[] {
  */
 export function getLegalActions(state: MatchState): Action[] {
   if (state.phase === 'gameOver') return []
-  if (state.pendingTrap) return trapResponses(state)
+  // If both choices are waiting, the revive is answered first, then the trap.
   if (state.pendingRevive) return reviveResponses(state)
+  if (state.pendingTrap) return trapResponses(state)
   return [
     ...evolveActions(state),
     ...summonActions(state),

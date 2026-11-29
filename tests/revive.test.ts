@@ -203,6 +203,39 @@ describe('a choose revive outside a spell', () => {
     expect(answer?.type).toBe('respondToRevive')
     expect(play(after, answer!).pendingRevive).toBeNull()
   })
+
+  it('answers the revive first when a trap choice is waiting too, so neither gets stuck', () => {
+    // A hand-built creature that choose-revives when summoned, against an armed summon
+    // trap: both choices wait at once after the summon.
+    const caller = testCreature({
+      id: 'test-caller', name: 'Test Caller', cost: 1, element: 'Light', hp: 9, attack: 1, defense: 0,
+      effects: [{ trigger: 'onSummon', action: 'revive', target: 'ownerPlayer', amount: 1, pick: 'choose' }],
+    })
+    const state = setup()
+    const [buried] = bury(state, 0, SPROUT)
+    const trap = 7960
+    state.players[1].traps.push({ uid: trap, card: UNDERTOW, setOnTurn: 0 })
+
+    const both = play(state, { type: 'summon', cardUid: giveToHand(state, 0, caller) })
+    expect(both.pendingRevive?.chooser).toBe(0)
+    expect(both.pendingTrap?.defender).toBe(1)
+
+    // The revive goes first: it is the only legal answer, and the trap answer is refused.
+    expect(getLegalActions(both)).toEqual([pick(buried)])
+    expect(errorCode(applyAction(both, { type: 'respondToTrap', trapUid: trap }))).toBe('REVIVE_CHOICE_PENDING')
+    expect(chooseAction(both)?.action).toEqual(pick(buried))
+
+    // Then the trap choice can be answered, and the match carries on.
+    const revived = play(both, pick(buried))
+    expect(revived.pendingRevive).toBeNull()
+    expect(getLegalActions(revived)).toEqual([
+      { type: 'respondToTrap', trapUid: trap },
+      { type: 'respondToTrap', trapUid: null },
+    ])
+    const done = play(revived, { type: 'respondToTrap', trapUid: null })
+    expect(done.pendingTrap).toBeNull()
+    expect(getLegalActions(done)).toContainEqual({ type: 'endTurn' })
+  })
 })
 
 describe('revive that cannot be used', () => {

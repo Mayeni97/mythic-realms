@@ -153,11 +153,12 @@ export function Battle({
   const gameOver = state.winner !== null
   const cpuTurn = state.activePlayer === CPU && !gameOver
   const pending = state.pendingTrap
-  /** One of your traps matches a CPU action: the popup asks you, and the CPU waits. */
-  const youChooseTrap = pending?.defender === HUMAN
-  /** One of the CPU's traps matches your action: the CPU answers it. */
-  const cpuChoosesTrap = pending?.defender === CPU
   const pendingRevive = state.pendingRevive
+  // If a revive and a trap choice both wait, the revive is answered first.
+  /** One of your traps matches a CPU action: the popup asks you, and the CPU waits. */
+  const youChooseTrap = pending?.defender === HUMAN && pendingRevive === null
+  /** One of the CPU's traps matches your action: the CPU answers it. */
+  const cpuChoosesTrap = pending?.defender === CPU && pendingRevive === null
   /** Your "choose" revive is waiting: the graveyard viewer asks which creature comes back. */
   const youChooseRevive = pendingRevive?.chooser === HUMAN
   const cpuChoosesRevive = pendingRevive?.chooser === CPU

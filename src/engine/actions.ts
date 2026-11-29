@@ -301,10 +301,13 @@ function damageCreature(draft: MatchState, target: CreatureOnBoard, amount: numb
 /**
  * Deal an attack's damage. A trap may have destroyed the attacker or the
  * creature it was attacking first; then there is nothing left to hit.
+ * The attacker must still be the body that declared the attack: declaring it
+ * set hasAttackedThisTurn, and a creature revived since then comes back fresh
+ * (with it cleared), so a destroyed and revived attacker deals no damage.
  */
 function finishAttack(draft: MatchState, attackerUid: number, target: AttackTarget): void {
   const attacker = findCreature(draft.players[draft.activePlayer], attackerUid)
-  if (!attacker || draft.phase === 'gameOver') return
+  if (!attacker || !attacker.hasAttackedThisTurn || draft.phase === 'gameOver') return
   const defenderIndex = opponentOf(draft.activePlayer)
   const amount = attackOf(attacker) // printed attack plus equipment bonuses
 
@@ -489,10 +492,13 @@ export function equip(state: MatchState, cardUid: number, targetUid: number): Ac
 // ---------- Revive choice ----------
 
 export function validateRespondToRevive(state: MatchState, cardUid: number): EngineError | null {
-  // A trap choice is waiting instead: say so, as every other action does.
-  if (state.pendingTrap) return error('TRAP_CHOICE_PENDING', 'Waiting for a trap choice.')
   const pending = state.pendingRevive
-  if (!pending) return error('NO_REVIVE_CHOICE', 'There is no revive choice to answer.')
+  if (!pending) {
+    // A trap choice is waiting instead: say so, as every other action does.
+    if (state.pendingTrap) return error('TRAP_CHOICE_PENDING', 'Waiting for a trap choice.')
+    return error('NO_REVIVE_CHOICE', 'There is no revive choice to answer.')
+  }
+  // When both are waiting, the revive is answered first (even with a trap choice behind it).
   if (!pending.optionUids.includes(cardUid)) {
     return error('NOT_A_REVIVE_OPTION', `Card ${cardUid} cannot be revived now.`)
   }

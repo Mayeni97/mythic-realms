@@ -236,6 +236,26 @@ describe('the trap choice', () => {
   })
 })
 
+describe('an attacker that is destroyed and revived', () => {
+  it('deals no damage when the trap destroys it and it revives itself on death', () => {
+    // A hand-built creature that comes straight back when destroyed (top revive on
+    // death). The revived creature is a new body, so the paused attack must not resume.
+    const undying = testCreature({
+      id: 'test-undying', name: 'Test Undying', cost: 3, element: 'Shadow', hp: 2, attack: 5, defense: 0,
+      effects: [{ trigger: 'onDeath', action: 'revive', target: 'ownerPlayer', amount: 1, pick: 'top' }],
+    })
+    const state = setup()
+    const attacker = placeCreature(state, 0, undying)
+    const trap = armTrap(state, 1, SPIKE_PIT) // 4 damage destroys its 2 HP
+
+    const after = play(play(state, attackPlayer(attacker)), respond(trap))
+
+    const back = after.players[0].creatures.find((c) => c.uid === attacker)
+    expect(back).toMatchObject({ summonedThisTurn: true, hasAttackedThisTurn: false }) // revived, fresh
+    expect(after.players[1].hp).toBe(state.players[1].hp) // the original attack dealt nothing
+  })
+})
+
 describe('triggeringCreature', () => {
   it('hits the attacker, not the other creatures', () => {
     const state = setup()

@@ -129,11 +129,11 @@ function chooseAttack(state: MatchState, attacks: AttackAction[], rngState: numb
  */
 export function chooseAction(state: MatchState): CpuChoice | null {
   if (state.phase === 'gameOver') return null
+  // A revive choice is answered by the caster, first if a trap choice also waits.
+  if (state.pendingRevive) return chooseReviveResponse(state, state.pendingRevive)
   // A trap choice is answered by the defender; everything else by the active player.
   const pending = state.pendingTrap
   if (pending) return { action: chooseTrapResponse(viewFor(state, pending.defender), pending), rngState: state.rngState }
-  // A revive choice is answered by the caster.
-  if (state.pendingRevive) return chooseReviveResponse(state, state.pendingRevive)
   return chooseTurnAction(viewFor(state, state.activePlayer))
 }
 
