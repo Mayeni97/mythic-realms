@@ -1,5 +1,5 @@
 // Player actions: summonCreature, evolveCreature, attack, castSpell, setTrap,
-// respondToTrap, equip, respondToRevive, endTurn. Each validates the move, then returns a NEW state
+// respondToTrap, equip, respondToRevive, playEnvironment, upgradeEnvironment, endTurn. Each validates the move, then returns a NEW state
 // (the input is never changed).
 // Card effects fire from here: onSummon after summoning or evolving, onDeath
 // when an attack destroys a creature, onCast when a spell is cast, and
@@ -12,6 +12,11 @@
 //
 // Revive: a spell with a "choose" revive pauses the match the same way, with a
 // pendingRevive, until the caster sends respondToRevive with a creature card.
+//
+// Environments: each player has one environment slot. Its aura boosts the
+// owner's creatures of the same element (see stats.ts). When it enters, those
+// creatures gain its HP and defense bonus at once; when it leaves, their HP and
+// defense are capped at the new, lower maximum.
 
 import { applyDamage } from './damage'
 import {
@@ -20,6 +25,7 @@ import {
   castSpellEffects,
   damagePlayer,
   finishReviveChoice,
+  fireEnvironmentStartOfTurn,
   fireTrap,
   fireTrigger,
   resolveDeaths,
@@ -32,6 +38,7 @@ import type {
   ActionResult,
   AttackTarget,
   Card,
+  CardInstance,
   CreatureOnBoard,
   EngineError,
   ErrorCode,
@@ -138,15 +145,19 @@ export function summonCreature(state: MatchState, cardUid: number): ActionResult
   const [instance] = player.hand.splice(handIndex, 1)
 
   spendMana(player, instance.card.cost)
-  player.creatures.push({
+  const creature: CreatureOnBoard = {
     ...instance,
-    currentHp: instance.card.hp ?? 0,
-    currentDefense: instance.card.defense ?? 0,
+    currentHp: 0,
+    currentDefense: 0,
     summonedThisTurn: true,
     exhausted: false,
     hasAttackedThisTurn: false,
     equipment: [],
-  })
+  }
+  // Full HP and defense, counting the aura of its owner's environment.
+  creature.currentHp = maxHpOf(creature, player.environment)
+  creature.currentDefense = maxDefenseOf(creature, player.environment)
+  player.creatures.push(creature)
   fireTrigger(draft, 'onSummon', draft.activePlayer, [instance.uid])
   // Offered even if its own onSummon effect destroyed it: the summon still happened.
   offerTraps(draft, 'onEnemySummon', instance.uid, null)
@@ -218,9 +229,9 @@ export function evolveCreature(state: MatchState, cardUid: number, targetUid: nu
     // Spec section 7: equipment stays attached through evolution.
     equipment: earlier.equipment,
   }
-  // Full HP and defense, counting the bonuses of the equipment it keeps.
-  evolved.currentHp = maxHpOf(evolved)
-  evolved.currentDefense = maxDefenseOf(evolved)
+  // Full HP and defense, counting the bonuses of the equipment it keeps and its owner's environment.
+  evolved.currentHp = maxHpOf(evolved, player.environment)
+  evolved.currentDefense = maxDefenseOf(evolved, player.environment)
   player.creatures[slot] = evolved
   player.graveyard.push({ uid: earlier.uid, card: earlier.card })
   // Entering the board by evolving counts as being summoned, for its own effects and for enemy traps.
@@ -309,7 +320,8 @@ function finishAttack(draft: MatchState, attackerUid: number, target: AttackTarg
   const attacker = findCreature(draft.players[draft.activePlayer], attackerUid)
   if (!attacker || !attacker.hasAttackedThisTurn || draft.phase === 'gameOver') return
   const defenderIndex = opponentOf(draft.activePlayer)
-  const amount = attackOf(attacker) // printed attack plus equipment bonuses
+  // Printed attack plus equipment bonuses plus its owner's environment aura.
+  const amount = attackOf(attacker, draft.players[draft.activePlayer].environment)
 
   if (target.kind === 'player') {
     damagePlayer(draft, defenderIndex, amount)
@@ -515,6 +527,113 @@ export function respondToRevive(state: MatchState, cardUid: number): ActionResul
   return success(draft)
 }
 
+// ---------- Environments ----------
+
+/**
+ * Take the player's environment out of play and into their graveyard. Its aura
+ * stops: every creature's HP and defense are capped at the new maximum, and any
+ * creature left at 0 HP is destroyed (with its onDeath effects).
+ */
+function removeEnvironment(draft: MatchState, owner: PlayerIndex): void {
+  const player = draft.players[owner]
+  const old = player.environment
+  if (!old) return
+  player.environment = null
+  player.graveyard.push(old)
+  for (const creature of player.creatures) {
+    creature.currentHp = Math.min(creature.currentHp, maxHpOf(creature, null))
+    creature.currentDefense = Math.min(creature.currentDefense, maxDefenseOf(creature, null))
+  }
+  resolveDeaths(draft)
+}
+
+/** Put an environment in the empty slot. Matching creatures gain its HP and defense bonus straight away. */
+function placeEnvironment(player: PlayerState, environment: CardInstance): void {
+  player.environment = environment
+  for (const creature of player.creatures.filter((c) => c.card.element === environment.card.element)) {
+    creature.currentHp += environment.card.hpBonus ?? 0
+    creature.currentDefense += environment.card.defenseBonus ?? 0
+  }
+}
+
+/** Shared checks for play and upgrade: nothing is pending, and the card is an environment in your hand. */
+function environmentCardError(state: MatchState, cardUid: number): EngineError | null {
+  const over = busyError(state)
+  if (over) return over
+  const instance = state.players[state.activePlayer].hand.find((c) => c.uid === cardUid)
+  if (!instance) return error('CARD_NOT_IN_HAND', `Card ${cardUid} is not in your hand.`)
+  if (instance.card.type !== 'environment') return error('NOT_AN_ENVIRONMENT', `${instance.card.name} is not an environment.`)
+  return null
+}
+
+function manaError(state: MatchState, name: string, cost: number, verb: string): EngineError | null {
+  const mana = availableMana(state.players[state.activePlayer])
+  return mana < cost ? error('NOT_ENOUGH_MANA', `${verb} ${name} costs ${cost} mana but you have ${mana}.`) : null
+}
+
+export function validatePlayEnvironment(state: MatchState, cardUid: number): EngineError | null {
+  const err = environmentCardError(state, cardUid)
+  if (err) return err
+  const { card } = state.players[state.activePlayer].hand.find((c) => c.uid === cardUid)!
+  return manaError(state, card.name, card.cost, 'Playing')
+}
+
+/** Shared by play and upgrade: take the card from the hand, pay, swap out the old environment, place the new one. */
+function putEnvironmentInPlay(state: MatchState, cardUid: number, cost: number): ActionResult {
+  const draft = startDraft(state)
+  const owner = draft.activePlayer
+  const player = draft.players[owner]
+  const handIndex = player.hand.findIndex((c) => c.uid === cardUid)
+  const [instance] = player.hand.splice(handIndex, 1)
+
+  spendMana(player, cost)
+  // The old one leaves first, so its bonuses are gone before the new aura is added.
+  removeEnvironment(draft, owner)
+  placeEnvironment(player, instance)
+  return success(draft)
+}
+
+/**
+ * Play an environment at full cost into your environment slot. If the slot
+ * already holds one, the old environment goes to your graveyard.
+ */
+export function playEnvironment(state: MatchState, cardUid: number): ActionResult {
+  const err = validatePlayEnvironment(state, cardUid)
+  if (err) return fail(err)
+  const { card } = state.players[state.activePlayer].hand.find((c) => c.uid === cardUid)!
+  return putEnvironmentInPlay(state, cardUid, card.cost)
+}
+
+/** What upgrading costs: only the difference from the earlier form. Never below 0. */
+export function upgradeCost(upgraded: Card, earlier: Card): number {
+  return Math.max(0, upgraded.cost - earlier.cost)
+}
+
+export function validateUpgradeEnvironment(state: MatchState, cardUid: number): EngineError | null {
+  const err = environmentCardError(state, cardUid)
+  if (err) return err
+  const player = state.players[state.activePlayer]
+  const { card } = player.hand.find((c) => c.uid === cardUid)!
+  if (!card.upgradesFrom) return error('NOT_AN_UPGRADE', `${card.name} does not upgrade from anything.`)
+  const current = player.environment
+  if (current?.card.id !== card.upgradesFrom) {
+    return error('NO_EARLIER_ENVIRONMENT', `${card.name} can only upgrade the environment it upgrades from.`)
+  }
+  return manaError(state, card.name, upgradeCost(card, current.card), 'Upgrading into')
+}
+
+/**
+ * Upgrade the environment in your slot: pay only the cost difference. The
+ * earlier form goes to your graveyard and the upgraded card takes its place.
+ */
+export function upgradeEnvironment(state: MatchState, cardUid: number): ActionResult {
+  const err = validateUpgradeEnvironment(state, cardUid)
+  if (err) return fail(err)
+  const player = state.players[state.activePlayer]
+  const { card } = player.hand.find((c) => c.uid === cardUid)!
+  return putEnvironmentInPlay(state, cardUid, upgradeCost(card, player.environment!.card))
+}
+
 // ---------- End turn ----------
 
 export function endTurn(state: MatchState): ActionResult {
@@ -526,6 +645,8 @@ export function endTurn(state: MatchState): ActionResult {
   // The new active player's creatures fire their startOfTurn effects, in board order.
   const active = draft.players[draft.activePlayer]
   fireTrigger(draft, 'startOfTurn', draft.activePlayer, active.creatures.map((c) => c.uid))
+  // Then their environment, if they have one.
+  fireEnvironmentStartOfTurn(draft, draft.activePlayer)
   return success(draft)
 }
 
@@ -550,6 +671,10 @@ export function applyAction(state: MatchState, action: Action): ActionResult {
       return equip(state, action.cardUid, action.targetUid)
     case 'respondToRevive':
       return respondToRevive(state, action.cardUid)
+    case 'playEnvironment':
+      return playEnvironment(state, action.cardUid)
+    case 'upgradeEnvironment':
+      return upgradeEnvironment(state, action.cardUid)
     case 'endTurn':
       return endTurn(state)
   }

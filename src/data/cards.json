@@ -1216,5 +1216,223 @@
     "artPrompt": "A fallen hero rising in a column of white light, fantasy card art",
     "artStatus": "placeholder",
     "artFile": ""
+  },
+  {
+    "id": "water-serene-lake",
+    "name": "Serene Lake",
+    "type": "environment",
+    "cost": 2,
+    "element": "Water",
+    "rarity": "Uncommon",
+    "family": "Environment",
+    "keywords": [],
+    "effectText": "",
+    "effects": [
+      {
+        "trigger": "startOfTurn",
+        "action": "restoreDefense",
+        "target": "allFriendlyCreatures",
+        "amount": 1
+      }
+    ],
+    "evolvesFrom": "",
+    "fusionOf": [],
+    "artPrompt": "A calm mountain lake under a soft blue sky, still water and reeds, fantasy landscape card art",
+    "artStatus": "placeholder",
+    "artFile": "",
+    "hpBonus": 1
+  },
+  {
+    "id": "water-frozen-lake",
+    "name": "Frozen Lake",
+    "type": "environment",
+    "cost": 4,
+    "element": "Water",
+    "rarity": "Rare",
+    "family": "Environment",
+    "keywords": [],
+    "effectText": "",
+    "effects": [
+      {
+        "trigger": "startOfTurn",
+        "action": "restoreDefense",
+        "target": "allFriendlyCreatures",
+        "amount": 1
+      }
+    ],
+    "evolvesFrom": "",
+    "fusionOf": [],
+    "artPrompt": "A frozen mountain lake with cracked blue ice and frost covered pines, fantasy landscape card art",
+    "artStatus": "placeholder",
+    "artFile": "",
+    "hpBonus": 1,
+    "attackBonus": 1,
+    "defenseBonus": 2,
+    "upgradesFrom": "water-serene-lake"
+  },
+  {
+    "id": "light-sunlit-sanctum",
+    "name": "Sunlit Sanctum",
+    "type": "environment",
+    "cost": 2,
+    "element": "Light",
+    "rarity": "Uncommon",
+    "family": "Environment",
+    "keywords": [],
+    "effectText": "",
+    "effects": [
+      {
+        "trigger": "startOfTurn",
+        "action": "heal",
+        "target": "ownerPlayer",
+        "amount": 1
+      }
+    ],
+    "evolvesFrom": "",
+    "fusionOf": [],
+    "artPrompt": "A small white stone shrine bathed in golden sunbeams, fantasy landscape card art",
+    "artStatus": "placeholder",
+    "artFile": "",
+    "hpBonus": 1,
+    "defenseBonus": 1
+  },
+  {
+    "id": "light-radiant-cathedral",
+    "name": "Radiant Cathedral",
+    "type": "environment",
+    "cost": 4,
+    "element": "Light",
+    "rarity": "Rare",
+    "family": "Environment",
+    "keywords": [],
+    "effectText": "",
+    "effects": [
+      {
+        "trigger": "startOfTurn",
+        "action": "heal",
+        "target": "ownerPlayer",
+        "amount": 2
+      },
+      {
+        "trigger": "startOfTurn",
+        "action": "heal",
+        "target": "allFriendlyCreatures",
+        "amount": 1
+      }
+    ],
+    "evolvesFrom": "",
+    "fusionOf": [],
+    "artPrompt": "A towering cathedral of white marble and stained glass glowing with holy light, fantasy landscape card art",
+    "artStatus": "placeholder",
+    "artFile": "",
+    "hpBonus": 2,
+    "defenseBonus": 1,
+    "upgradesFrom": "light-sunlit-sanctum"
+  },
+  {
+    "id": "fire-volcanic-ridge",
+    "name": "Volcanic Ridge",
+    "type": "environment",
+    "cost": 3,
+    "element": "Fire",
+    "rarity": "Uncommon",
+    "family": "Environment",
+    "keywords": [],
+    "effectText": "",
+    "effects": [
+      {
+        "trigger": "startOfTurn",
+        "action": "dealDamage",
+        "target": "enemyPlayer",
+        "amount": 1
+      }
+    ],
+    "evolvesFrom": "",
+    "fusionOf": [],
+    "artPrompt": "A jagged volcanic ridge with rivers of glowing lava and ash in the air, fantasy landscape card art",
+    "artStatus": "placeholder",
+    "artFile": "",
+    "attackBonus": 2,
+    "hpBonus": 1
+  },
+  {
+    "id": "earth-ancient-grove",
+    "name": "Ancient Grove",
+    "type": "environment",
+    "cost": 3,
+    "element": "Earth",
+    "rarity": "Uncommon",
+    "family": "Environment",
+    "keywords": [],
+    "effectText": "",
+    "effects": [
+      {
+        "trigger": "startOfTurn",
+        "action": "heal",
+        "target": "allFriendlyCreatures",
+        "amount": 1
+      }
+    ],
+    "evolvesFrom": "",
+    "fusionOf": [],
+    "artPrompt": "An ancient forest grove with huge mossy trees and standing stones, fantasy landscape card art",
+    "artStatus": "placeholder",
+    "artFile": "",
+    "hpBonus": 2,
+    "defenseBonus": 1
+  },
+  {
+    "id": "wind-howling-heights",
+    "name": "Howling Heights",
+    "type": "environment",
+    "cost": 3,
+    "element": "Wind",
+    "rarity": "Uncommon",
+    "family": "Environment",
+    "keywords": [],
+    "effectText": "",
+    "effects": [
+      {
+        "trigger": "startOfTurn",
+        "action": "drawCards",
+        "target": "ownerPlayer",
+        "amount": 1
+      }
+    ],
+    "evolvesFrom": "",
+    "fusionOf": [],
+    "artPrompt": "Windswept cliff tops high above the clouds with banners whipping in the gale, fantasy landscape card art",
+    "artStatus": "placeholder",
+    "artFile": "",
+    "attackBonus": 1,
+    "hpBonus": 1,
+    "defenseBonus": 1
+  },
+  {
+    "id": "shadow-haunted-mire",
+    "name": "Haunted Mire",
+    "type": "environment",
+    "cost": 4,
+    "element": "Shadow",
+    "rarity": "Uncommon",
+    "family": "Environment",
+    "keywords": [],
+    "effectText": "",
+    "effects": [
+      {
+        "trigger": "startOfTurn",
+        "action": "dealDamage",
+        "target": "enemyPlayer",
+        "amount": 1
+      }
+    ],
+    "evolvesFrom": "",
+    "fusionOf": [],
+    "artPrompt": "A dark misty swamp with twisted dead trees and pale ghost lights, fantasy landscape card art",
+    "artStatus": "placeholder",
+    "artFile": "",
+    "attackBonus": 2,
+    "hpBonus": 1,
+    "defenseBonus": 1
   }
 ]

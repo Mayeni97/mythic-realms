@@ -209,11 +209,18 @@ describe('CPU turns and matches', () => {
     expect(playCpuMatch(7).moves).toEqual(playCpuMatch(7).moves)
   })
 
-  it('finishes 50 seeded CPU vs CPU matches, each with a winner', () => {
+  it('finishes 50 seeded CPU vs CPU matches, each with a winner, playing and upgrading environments', () => {
+    let environmentsPlayed = 0
+    let upgrades = 0
     for (let seed = 1; seed <= 50; seed++) {
-      const { state } = playCpuMatch(seed)
+      const { state, moves } = playCpuMatch(seed)
       expect(state.phase).toBe('gameOver')
       expect(state.winner === 0 || state.winner === 1).toBe(true)
+      environmentsPlayed += moves.filter((m) => m.type === 'playEnvironment').length
+      upgrades += moves.filter((m) => m.type === 'upgradeEnvironment').length
     }
+    // The starter decks hold environments, so the CPU should use them in some of these matches.
+    expect(environmentsPlayed).toBeGreaterThan(0)
+    expect(upgrades).toBeGreaterThan(0)
   }, LONG_TEST_MS)
 })

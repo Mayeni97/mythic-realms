@@ -4,6 +4,24 @@
 import type { Action, MatchState } from '../engine'
 
 /**
+ * "You played Serene Lake" or "CPU upgraded Serene Lake to Frozen Lake".
+ * `before` is the state the move was made from, so the earlier form is still in the slot.
+ * Used for both players: `who` is "You" or "CPU".
+ */
+export function describeEnvironmentMove(
+  before: MatchState,
+  type: 'playEnvironment' | 'upgradeEnvironment',
+  cardUid: number,
+  who: string,
+): string {
+  const player = before.players[before.activePlayer]
+  const name = player.hand.find((c) => c.uid === cardUid)?.card.name ?? 'an environment'
+  if (type === 'playEnvironment') return `${who} played ${name}`
+  const from = player.environment?.card.name ?? 'an environment'
+  return `${who} upgraded ${from} to ${name}`
+}
+
+/**
  * Describe a CPU move. `before` is the state the move was made from, so a
  * creature destroyed by the attack can still be named.
  */
@@ -48,6 +66,9 @@ export function describeCpuMove(before: MatchState, action: Action): string {
       const name = cpu.graveyard.find((c) => c.uid === action.cardUid)?.card.name ?? 'a creature'
       return `CPU revived ${name}`
     }
+    case 'playEnvironment':
+    case 'upgradeEnvironment':
+      return describeEnvironmentMove(before, action.type, action.cardUid, 'CPU')
     case 'endTurn':
       return 'CPU ended its turn'
   }

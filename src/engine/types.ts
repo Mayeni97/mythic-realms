@@ -105,10 +105,17 @@ export interface Card {
   artStatus: ArtStatus
   /** Path to the art, or ''. */
   artFile: string
-  /** Equipment only: added to the equipped creature's stats. */
+  /**
+   * Equipment: added to the equipped creature's stats.
+   * Environment: the aura, added to every one of its owner's creatures of the same element.
+   */
   hpBonus?: number
   attackBonus?: number
   defenseBonus?: number
+  /** Environments only: the id of the earlier environment this one upgrades from. */
+  upgradesFrom?: string
+  /** Environments only: a board background image. Not used yet; the board uses element colours. */
+  backgroundImage?: string
 }
 
 // ---------- Cards during a match ----------
@@ -278,6 +285,10 @@ export type Action =
   | { type: 'equip'; cardUid: number; targetUid: number }
   /** The caster answers a pending revive choice with a creature card from their graveyard. */
   | { type: 'respondToRevive'; cardUid: number }
+  /** Play the environment `cardUid` from your hand at full cost. Any environment already there goes to the graveyard. */
+  | { type: 'playEnvironment'; cardUid: number }
+  /** Upgrade the environment in your slot into `cardUid` from your hand, paying only the cost difference. */
+  | { type: 'upgradeEnvironment'; cardUid: number }
   | { type: 'endTurn' }
 
 export type ErrorCode =
@@ -315,6 +326,11 @@ export type ErrorCode =
   | 'NO_REVIVE_CHOICE'
   /** respondToRevive named a card that is not one of the options. */
   | 'NOT_A_REVIVE_OPTION'
+  | 'NOT_AN_ENVIRONMENT'
+  /** upgradeEnvironment was sent with a card that does not upgrade from anything. */
+  | 'NOT_AN_UPGRADE'
+  /** upgradeEnvironment was sent, but the card's earlier form is not in your environment slot. */
+  | 'NO_EARLIER_ENVIRONMENT'
 
 export interface EngineError {
   code: ErrorCode

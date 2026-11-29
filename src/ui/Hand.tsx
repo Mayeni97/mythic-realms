@@ -1,7 +1,8 @@
 // The active player's hand along the bottom of the screen.
 // Cards the engine says can't be played right now are dimmed. Clicking one still
 // asks the engine, so its reason (for example "not enough mana") is shown.
-// An evolved card that can evolve a creature on the board shows its discounted cost.
+// An evolved card that can evolve a creature on the board shows its discounted cost,
+// and so does an environment that can upgrade the one in your slot.
 
 import type { CardInstance } from '../engine'
 import { Card } from './Card'
@@ -12,12 +13,14 @@ export interface HandProps {
   playableUids: ReadonlySet<number>
   /** Discounted evolve cost for each card uid that can evolve a creature on the board. */
   evolveCosts: ReadonlyMap<number, number>
+  /** Discounted upgrade cost for each environment card uid that can upgrade the one in your slot. */
+  upgradeCosts?: ReadonlyMap<number, number>
   /** The evolve card waiting for the player to pick which creature to evolve, if any. */
   selectedUid: number | null
   onPlay: (uid: number) => void
 }
 
-export function Hand({ cards, playableUids, evolveCosts, selectedUid, onPlay }: HandProps) {
+export function Hand({ cards, playableUids, evolveCosts, upgradeCosts, selectedUid, onPlay }: HandProps) {
   return (
     <section className="hand" aria-label="Hand">
       {cards.map((instance) => {
@@ -30,6 +33,7 @@ export function Hand({ cards, playableUids, evolveCosts, selectedUid, onPlay }: 
             dimmed={!playable}
             highlight={highlight}
             evolveCost={evolveCosts.get(instance.uid)}
+            upgradeCost={upgradeCosts?.get(instance.uid)}
             onClick={() => onPlay(instance.uid)}
           />
         )

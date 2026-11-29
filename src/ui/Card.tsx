@@ -1,9 +1,11 @@
 // One card, laid out as in spec section 8. Used in the hand and in creature slots.
 // It only displays data: whether a card can be clicked is decided by the caller.
+// Environment cards show their aura as one short line; a creature boosted by an
+// environment shows a small marker naming it.
 
 import { STARTER_CARDS, type Card as CardData, type Element } from '../engine'
 import { clickableProps } from './clickable'
-import { describeBonuses, describeEffect } from './effectText'
+import { describeAura, describeBonuses, describeEffect } from './effectText'
 
 /** Placeholder art icon for each element, until approved art exists. */
 const ELEMENT_ICONS: Record<Element, string> = {
@@ -36,6 +38,10 @@ export interface CardProps {
   highlight?: CardHighlight
   /** Discounted cost to evolve a creature on the board. Shown instead of the full cost when set. */
   evolveCost?: number
+  /** Discounted cost to upgrade the environment in your slot. Shown instead of the full cost when set. */
+  upgradeCost?: number
+  /** Name of the environment boosting this creature, shown as a small marker. */
+  boostedBy?: string
   onClick?: () => void
 }
 
@@ -52,6 +58,8 @@ export function Card({
   dimmed = false,
   highlight = 'none',
   evolveCost,
+  upgradeCost,
+  boostedBy,
   onClick,
 }: CardProps) {
   // Only creatures have a body with stats; spells and traps show none.
@@ -63,7 +71,8 @@ export function Card({
   const currentAttack = attack ?? card.attack ?? 0
   // Equipment effects act for the creature they are attached to, so they read differently.
   const onEquipment = card.type === 'equipment'
-  const bonuses = onEquipment ? describeBonuses(card) : ''
+  // Equipment lists its bonuses; an environment says which creatures its aura boosts.
+  const bonuses = onEquipment ? describeBonuses(card) : card.type === 'environment' ? describeAura(card) : ''
   const effectLines = card.effects.map((effect) => describeEffect(effect, onEquipment))
   // Only a shield that existed and has been used up counts as broken.
   const defenseBroken = (card.defense ?? 0) > 0 && currentDefense <= 0
@@ -96,17 +105,25 @@ export function Card({
     >
       <header className="card-top">
         <span className="card-name">{card.name}</span>
-        {evolveCost === undefined ? (
-          <span className="card-cost" aria-label="Mana cost">
-            {card.cost}
-          </span>
-        ) : (
+        {evolveCost !== undefined ? (
           <span
             className="card-cost discounted"
             aria-label={`Evolve cost ${evolveCost}, full cost ${card.cost}`}
             title={`Evolve for ${evolveCost} (full cost ${card.cost})`}
           >
             {evolveCost}
+          </span>
+        ) : upgradeCost !== undefined ? (
+          <span
+            className="card-cost discounted"
+            aria-label={`Upgrade cost ${upgradeCost}, full cost ${card.cost}`}
+            title={`Upgrade for ${upgradeCost} (full cost ${card.cost})`}
+          >
+            {upgradeCost}
+          </span>
+        ) : (
+          <span className="card-cost" aria-label="Mana cost">
+            {card.cost}
           </span>
         )}
       </header>
@@ -139,6 +156,12 @@ export function Card({
           </span>
         )}
         {card.evolvesFrom && <span className="evolution-tag">Evolves from {nameOf(card.evolvesFrom)}</span>}
+        {card.upgradesFrom && <span className="evolution-tag">Upgrades from {nameOf(card.upgradesFrom)}</span>}
+        {boostedBy && (
+          <span className="boost-marker" role="img" aria-label={`Boosted by ${boostedBy}`} title={`Boosted by ${boostedBy}`}>
+            ✨
+          </span>
+        )}
         {equipment.length > 0 && (
           <span className="equipment-tags" aria-label="Equipment">
             {equipment.map((name, i) => (

@@ -11,6 +11,9 @@
 // owner's graveyard: "top" happens at once, "choose" leaves a pendingRevive
 // that is answered once the rest of the action has resolved.
 //
+// Environments (Milestone F2) fire their startOfTurn effects after their
+// owner's creatures, as long as they are still in their owner's slot.
+//
 // These helpers change a *draft* state that the caller has already copied.
 
 import { nextInt } from './random'
@@ -38,7 +41,10 @@ interface PendingTrigger {
   trigger: EffectTrigger
   card: Card
   owner: PlayerIndex
-  /** The creature on the board. For onDeath it is already in the graveyard; for onCast and traps it is the card. */
+  /**
+   * The creature on the board. For onDeath it is already in the graveyard; for
+   * onCast, traps and environments it is the card itself.
+   */
   uid: number
   depth: number
   /** Traps only: the enemy creature that set the trap off. */
@@ -124,8 +130,8 @@ export function canRevive(state: MatchState, owner: PlayerIndex, maxCost: number
 }
 
 /**
- * Bring one creature card back from the graveyard: full HP and defense, no
- * equipment, and it counts as new (no attacking this turn without Charge).
+ * Bring one creature card back from the graveyard: full HP and defense
+ * (counting its owner's environment aura), no equipment, and it counts as new (no attacking this turn without Charge).
  * Its onSummon effects do not fire, and it does not set off enemy summon traps.
  */
 export function reviveCreature(draft: MatchState, owner: PlayerIndex, graveyardUid: number): CreatureOnBoard | null {
@@ -135,13 +141,15 @@ export function reviveCreature(draft: MatchState, owner: PlayerIndex, graveyardU
   const [instance] = player.graveyard.splice(index, 1)
   const creature: CreatureOnBoard = {
     ...instance,
-    currentHp: instance.card.hp ?? 0,
-    currentDefense: instance.card.defense ?? 0,
+    currentHp: 0,
+    currentDefense: 0,
     summonedThisTurn: true,
     exhausted: false,
     hasAttackedThisTurn: false,
     equipment: [],
   }
+  creature.currentHp = maxHpOf(creature, player.environment)
+  creature.currentDefense = maxDefenseOf(creature, player.environment)
   player.creatures.push(creature)
   return creature
 }
@@ -272,13 +280,15 @@ function applyToTarget(draft: MatchState, effect: CardEffect, target: ResolvedTa
       return dealt
     }
     case 'heal': {
-      // Never above max HP, which includes equipment bonuses.
-      const healed = Math.max(0, Math.min(amount, maxHpOf(creature) - creature.currentHp))
+      // Never above max HP, which includes equipment bonuses and the owner's environment aura.
+      const maxHp = maxHpOf(creature, draft.players[target.owner].environment)
+      const healed = Math.max(0, Math.min(amount, maxHp - creature.currentHp))
       creature.currentHp += healed
       return healed
     }
     case 'restoreDefense': {
-      const restored = Math.max(0, Math.min(amount, maxDefenseOf(creature) - creature.currentDefense))
+      const maxDefense = maxDefenseOf(creature, draft.players[target.owner].environment)
+      const restored = Math.max(0, Math.min(amount, maxDefense - creature.currentDefense))
       creature.currentDefense += restored
       return restored
     }
@@ -337,6 +347,12 @@ function resolve(draft: MatchState, start: PendingTrigger[]): void {
       stopped = true
       continue
     }
+    // An environment's effect needs that environment to still be in its owner's slot.
+    if (pending.card.type === 'environment') {
+      if (draft.players[pending.owner].environment?.uid !== pending.uid) continue
+      queue.push(...fire(draft, pending))
+      continue
+    }
     // onSummon and startOfTurn need the creature to still be on the board, and an
     // equipment effect needs that equipment to still be attached to it.
     const needsBody = pending.trigger === 'onSummon' || pending.trigger === 'startOfTurn'
@@ -370,6 +386,13 @@ export function fireTrigger(
       : triggersFor({ ...creature, equipment: [] }, trigger, owner, 1)
   })
   resolve(draft, start)
+}
+
+/** Fire the startOfTurn effects of this player's environment, if they have one. */
+export function fireEnvironmentStartOfTurn(draft: MatchState, owner: PlayerIndex): void {
+  const environment = draft.players[owner].environment
+  if (!environment || !hasTrigger(environment.card, 'startOfTurn')) return
+  resolve(draft, [{ trigger: 'startOfTurn', card: environment.card, owner, uid: environment.uid, depth: 1 }])
 }
 
 /** After an attack: move creatures at 0 HP to the graveyard and run their onDeath effects. */

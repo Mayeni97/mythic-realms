@@ -1,5 +1,9 @@
 // A simple CPU opponent. It only ever picks from getLegalActions, in this order:
 //   1. Evolve a creature on its board, into the most expensive evolved card it can afford.
+//  1b. Upgrade its environment whenever it can afford an upgrade. Otherwise, if
+//      its environment slot is empty, play an environment whose element matches
+//      at least ENVIRONMENT_MIN_MATCHES of its creatures on the board (the most
+//      expensive one). It never replaces an environment it already has.
 //   2. Cast a spell that would destroy an enemy creature (the most expensive one).
 //   3. Cast a revive spell when it would bring back a creature costing at least
 //      REVIVE_WORTH_COST (the top creature for "top", any creature for "choose").
@@ -51,8 +55,12 @@ type AttackAction = Extract<Action, { type: 'attack' }>
 type SpellAction = Extract<Action, { type: 'castSpell' }>
 type TrapAction = Extract<Action, { type: 'setTrap' }>
 type EquipAction = Extract<Action, { type: 'equip' }>
+type EnvironmentAction = Extract<Action, { type: 'playEnvironment' | 'upgradeEnvironment' }>
 /** Actions that play a card from the hand. */
-type HandCardAction = EvolveAction | SummonAction | SpellAction | TrapAction | EquipAction
+type HandCardAction = EvolveAction | SummonAction | SpellAction | TrapAction | EquipAction | EnvironmentAction
+
+/** The CPU only plays an environment once it has at least this many creatures of its element on the board. */
+export const ENVIRONMENT_MIN_MATCHES = 2
 
 /** A revive is only worth casting for a creature costing at least this much. */
 export const REVIVE_WORTH_COST = 3
@@ -93,7 +101,7 @@ function wouldDestroy(state: MatchState, attackerUid: number, target: AttackTarg
   if (!attacker || !defender) return false
   const after = applyDamage(
     { hp: defender.currentHp, defense: defender.currentDefense },
-    attackOf(attacker), // printed attack plus equipment bonuses
+    attackOf(attacker, state.players[state.activePlayer].environment), // with equipment and aura
     state.settings.damageMode,
   )
   return after.hp <= 0
@@ -166,10 +174,10 @@ function reviveIsWorthIt(state: MatchState, card: Card): boolean {
 
 /** Attach to the highest attack creature; among equipment for it, the most expensive. */
 function chooseEquip(state: MatchState, equips: EquipAction[], rngState: number): CpuChoice {
-  const creatures = state.players[state.activePlayer].creatures
+  const { creatures, environment } = state.players[state.activePlayer]
   const attackOfTarget = (a: EquipAction) => {
     const target = creatures.find((c) => c.uid === a.targetUid)
-    return target ? attackOf(target) : 0
+    return target ? attackOf(target, environment) : 0
   }
   const best = Math.max(...equips.map(attackOfTarget))
   return chooseMostExpensive(state, equips.filter((a) => attackOfTarget(a) === best), rngState)
@@ -202,6 +210,24 @@ function chooseTrapResponse(view: MatchState, pending: PendingTrap): Action {
   return { type: 'respondToTrap', trapUid: null }
 }
 
+/**
+ * Upgrade if it can; otherwise play an environment into an empty slot when
+ * enough of its creatures share that element. Returns null when neither applies.
+ */
+function chooseEnvironment(state: MatchState, legal: Action[]): CpuChoice | null {
+  const upgrades = legal.filter((a): a is EnvironmentAction => a.type === 'upgradeEnvironment')
+  if (upgrades.length > 0) return chooseMostExpensive(state, upgrades, state.rngState)
+
+  const player = state.players[state.activePlayer]
+  if (player.environment !== null) return null
+  const matches = (a: EnvironmentAction) => {
+    const element = player.hand.find((c) => c.uid === a.cardUid)?.card.element
+    return player.creatures.filter((c) => c.card.element === element).length >= ENVIRONMENT_MIN_MATCHES
+  }
+  const plays = legal.filter((a): a is EnvironmentAction => a.type === 'playEnvironment').filter(matches)
+  return plays.length > 0 ? chooseMostExpensive(state, plays, state.rngState) : null
+}
+
 /** The active player's move, decided from its own view of the match. */
 function chooseTurnAction(state: MatchState): CpuChoice | null {
   const legal = getLegalActions(state)
@@ -209,6 +235,9 @@ function chooseTurnAction(state: MatchState): CpuChoice | null {
 
   const evolves = legal.filter((a): a is EvolveAction => a.type === 'evolve')
   if (evolves.length > 0) return chooseMostExpensive(state, evolves, state.rngState)
+
+  const environment = chooseEnvironment(state, legal)
+  if (environment) return environment
 
   const hand = state.players[state.activePlayer].hand
   const cardOf = (a: SpellAction) => hand.find((c) => c.uid === a.cardUid)!.card

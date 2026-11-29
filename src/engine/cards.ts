@@ -43,6 +43,8 @@ const REVIVE_PICKS = ['top', 'choose'] as const
 /** Equipment effects act for the creature they are attached to, so only these triggers make sense. */
 const EQUIPMENT_TRIGGERS: readonly EffectTrigger[] = ['startOfTurn', 'onDeath']
 const BONUS_FIELDS = ['hpBonus', 'attackBonus', 'defenseBonus'] as const
+/** Environments have no body and never touch the enemy's creatures, so they cannot aim at these. */
+const ENVIRONMENT_BANNED_TARGETS: readonly EffectTarget[] = ['self', 'randomEnemyCreature', 'allEnemyCreatures']
 const TARGETS: readonly EffectTarget[] = [
   'self',
   'enemyPlayer',
@@ -80,6 +82,12 @@ export function effectCost(effect: CardEffect): number {
   return cost
 }
 
+/**
+ * Each point of an environment's aura costs this much, since it boosts every
+ * matching creature its owner has, not just one.
+ */
+export const AURA_POINT_COST = 2
+
 /** Spells and traps leave no body on the board, so they get this much extra budget. */
 export const SPELL_BUDGET_BONUS = 1
 
@@ -96,10 +104,12 @@ export function budgetFor(card: Pick<Card, 'type' | 'cost'>): number | undefined
 /**
  * Total power of a card: HP + attack + defense + equipment bonuses + the cost of
  * its effects. Spells and traps have no stats, so their power is their effect cost.
+ * An environment's aura points count AURA_POINT_COST each.
  */
 export function powerOf(card: Card): number {
   const stats = (card.hp ?? 0) + (card.attack ?? 0) + (card.defense ?? 0)
-  const bonuses = (card.hpBonus ?? 0) + (card.attackBonus ?? 0) + (card.defenseBonus ?? 0)
+  const bonusPoints = (card.hpBonus ?? 0) + (card.attackBonus ?? 0) + (card.defenseBonus ?? 0)
+  const bonuses = card.type === 'environment' ? bonusPoints * AURA_POINT_COST : bonusPoints
   return stats + bonuses + card.effects.reduce((sum, effect) => sum + effectCost(effect), 0)
 }
 
@@ -254,6 +264,23 @@ function checkCard(raw: RawCard): string[] {
       problems.push('all of a trap\'s effects must use the same trigger')
     }
     if (effects.some((e) => e.target === 'self')) problems.push('traps cannot target "self", since they leave no body')
+  } else if (raw.type === 'environment') {
+    // Environments sit in their own slot: an aura and/or startOfTurn effects, but no stats of their own.
+    for (const field of ['hp', 'attack', 'defense']) {
+      if (raw[field] !== undefined) problems.push(`environments have no "${field}"; use "${field}Bonus" for the aura`)
+    }
+    for (const field of BONUS_FIELDS) {
+      if (raw[field] !== undefined && !isWholeNumber(raw[field])) {
+        problems.push(`"${field}" must be a whole number of 0 or more, or left out`)
+      }
+    }
+    const hasBonus = BONUS_FIELDS.some((field) => isWholeNumber(raw[field]) && raw[field] > 0)
+    if (!hasBonus && allEffects.length === 0) problems.push('environments need at least one aura bonus or effect')
+    if (effects.some((e) => e.trigger !== 'startOfTurn')) problems.push('environment effects must use the "startOfTurn" trigger')
+    if (effects.some((e) => isOneOf(e.target, ENVIRONMENT_BANNED_TARGETS))) {
+      problems.push('environment effects cannot target "self" or enemy creatures')
+    }
+    if (effects.some((e) => e.action === 'revive')) problems.push('environments cannot revive')
   } else {
     // Other card types may leave stats out, but any stat that is present must be valid.
     for (const field of ['hp', 'attack', 'defense']) {
@@ -266,11 +293,18 @@ function checkCard(raw: RawCard): string[] {
   // Trap triggers, triggeringCreature and cancelAttack belong to traps alone, whatever the other type.
   if (raw.type !== 'trap') problems.push(...trapOnlyProblems(effects))
 
-  // Stat bonuses belong to equipment alone.
-  if (raw.type !== 'equipment') {
+  // Stat bonuses belong to equipment and environments alone.
+  if (raw.type !== 'equipment' && raw.type !== 'environment') {
     for (const field of BONUS_FIELDS) {
-      if (raw[field] !== undefined) problems.push(`only equipment can have "${field}"`)
+      if (raw[field] !== undefined) problems.push(`only equipment and environments can have "${field}"`)
     }
+  }
+
+  // Upgrades and background images belong to environments alone.
+  for (const field of ['upgradesFrom', 'backgroundImage']) {
+    if (raw[field] === undefined) continue
+    if (raw.type !== 'environment') problems.push(`only environments can have "${field}"`)
+    else if (!isString(raw[field])) problems.push(`"${field}" must be a string`)
   }
 
   // A "choose" revive pauses the match for a pick, so only a spell may have one, and only one.
@@ -278,8 +312,8 @@ function checkCard(raw: RawCard): string[] {
   if (chooseRevives > 0 && raw.type !== 'spell') problems.push('only spells can use a "choose" revive')
   if (chooseRevives > 1) problems.push('a card can have at most one "choose" revive')
 
-  // Creatures, spells, traps and equipment must fit the power budget for their cost (spells and traps get a bonus point).
-  const budgeted = raw.type === 'creature' || raw.type === 'spell' || raw.type === 'trap' || raw.type === 'equipment'
+  // Every card type must fit the power budget for its cost (spells and traps get a bonus point).
+  const budgeted = isOneOf(raw.type, CARD_TYPES)
   if (budgeted && statsOk && effectsOk && isWholeNumber(raw.cost)) {
     const card = raw as unknown as Card
     const budget = budgetFor(card)
@@ -328,6 +362,16 @@ export function validateCards(data: unknown): Card[] {
     if (isString(from) && from !== '') {
       if (from === raw.id) problems.push(`Card ${String(raw.id)}: cannot evolve from itself`)
       else if (!seenIds.has(from)) problems.push(`Card ${String(raw.id)}: evolvesFrom "${from}" is not a real card`)
+    }
+    const upgrade = raw.upgradesFrom
+    if (raw.type === 'environment' && isString(upgrade) && upgrade !== '') {
+      const earlier = (data as RawCard[]).find((c) => typeof c === 'object' && c !== null && c.id === upgrade)
+      if (upgrade === raw.id) problems.push(`Card ${String(raw.id)}: cannot upgrade from itself`)
+      else if (!earlier) problems.push(`Card ${String(raw.id)}: upgradesFrom "${upgrade}" is not a real card`)
+      else if (earlier.type !== 'environment') problems.push(`Card ${String(raw.id)}: upgradesFrom "${upgrade}" is not an environment`)
+      else if (earlier.element !== raw.element) {
+        problems.push(`Card ${String(raw.id)}: upgradesFrom "${upgrade}" must have the same element`)
+      }
     }
     if (Array.isArray(raw.fusionOf)) {
       for (const material of raw.fusionOf) {
