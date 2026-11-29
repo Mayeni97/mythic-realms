@@ -40,12 +40,20 @@ function firstMatch(): MatchState {
   return newBattle(seedFromAddress(window.location.search) ?? randomSeed())
 }
 
-/** Remove ?seed=... from the address, so reloading doesn't replay an old match. */
+/**
+ * Remove ?seed=... from the address, so reloading doesn't replay an old match.
+ * Some embedded pages don't allow changing the address; that is not worth
+ * blocking a new match over, so a failure is ignored.
+ */
 function clearSeedFromAddress() {
-  const url = new URL(window.location.href)
-  if (!url.searchParams.has('seed')) return
-  url.searchParams.delete('seed')
-  window.history.replaceState(window.history.state, '', url)
+  try {
+    const url = new URL(window.location.href)
+    if (!url.searchParams.has('seed')) return
+    url.searchParams.delete('seed')
+    window.history.replaceState(window.history.state, '', url)
+  } catch {
+    // Keep the old address; the new match still starts.
+  }
 }
 
 export interface BattleProps {
@@ -158,11 +166,12 @@ export function Battle({ initialState, cpuDelayMs = CPU_DELAY_MS }: BattleProps)
   }
 
   function playAgain() {
-    clearSeedFromAddress()
+    // Start the new match first, so Play again works even if the address can't be changed.
     setState(newBattle(randomSeed()))
     setAttackerUid(null)
     setMessage(null)
     setCpuLog('')
+    clearSeedFromAddress()
   }
 
   return (

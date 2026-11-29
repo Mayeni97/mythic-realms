@@ -191,4 +191,25 @@ describe('Battle seed', () => {
     expect(screen.getByLabelText('Match seed').textContent).toBe('Seed 888')
     expect(window.location.search).toBe('?debug=1')
   })
+
+  it('still starts a new match on Play again when the address cannot be changed', () => {
+    window.history.replaceState(null, '', '/?seed=12345')
+    const state = newBattle(12345)
+    state.players[1].hp = 1
+    placeCreature(state, 0, getCard('fire-young-fire-drake'))
+    const { container } = render(<Battle initialState={state} />)
+
+    fireEvent.click(container.querySelector('.creature-slot .card')!)
+    fireEvent.click(screen.getByLabelText('CPU stats'))
+    fixRandomSeed(888)
+    // Some embedded pages refuse address changes with an error like this one.
+    vi.spyOn(window.history, 'replaceState').mockImplementation(() => {
+      throw new DOMException('Address changes are not allowed', 'SecurityError')
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Play again' }))
+
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.getByLabelText('Match seed').textContent).toBe('Seed 888')
+    expect(window.location.search).toBe('?seed=12345')
+  })
 })
