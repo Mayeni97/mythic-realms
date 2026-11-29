@@ -231,6 +231,12 @@ describe('validateCards', () => {
     expect(() => validateCards([goodCard({ effects: [cast] })])).toThrow('only spells can use the "onCast" trigger')
   })
 
+  it('reports an effect that is not an object instead of crashing', () => {
+    for (const card of [goodSpell({ effects: [null] }), goodCard({ effects: [null] })]) {
+      expect(() => validateCards([card])).toThrow('Invalid card data (1 problems):\n- Card ' + String(card.id) + ': effect #1: must be an object')
+    }
+  })
+
   it('rejects a bad stat on a card that is not a creature', () => {
     expect(() => validateCards([goodCard({ type: 'trap', hp: 'bad' })])).toThrow('"hp" must be a whole number')
   })

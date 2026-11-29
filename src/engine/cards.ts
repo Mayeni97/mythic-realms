@@ -158,7 +158,10 @@ function checkCard(raw: RawCard): string[] {
     problems.push('"fusionOf" must hold exactly two card ids, or be empty')
   }
 
-  const effects = Array.isArray(raw.effects) ? (raw.effects as RawCard[]) : []
+  const allEffects: unknown[] = Array.isArray(raw.effects) ? raw.effects : []
+  // Only real objects can be asked for their trigger or target. Anything else
+  // was already reported by checkEffect as "must be an object".
+  const effects = allEffects.filter((e): e is RawCard => typeof e === 'object' && e !== null)
   // Effect costs count toward power, so the budget can only be checked once the effects are valid.
   const effectsOk = Array.isArray(raw.effects) && raw.effects.every((e) => checkEffect(e).length === 0)
   let statsOk = true
@@ -173,7 +176,7 @@ function checkCard(raw: RawCard): string[] {
     for (const field of ['hp', 'attack', 'defense']) {
       if (raw[field] !== undefined) problems.push(`spells have no "${field}"`)
     }
-    if (effects.length === 0) problems.push('spells need at least one effect')
+    if (allEffects.length === 0) problems.push('spells need at least one effect')
     if (effects.some((e) => e.trigger !== 'onCast')) problems.push('spell effects must use the "onCast" trigger')
     if (effects.some((e) => e.target === 'self')) problems.push('spells cannot target "self", since they leave no body')
   } else {
