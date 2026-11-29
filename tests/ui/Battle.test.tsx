@@ -2,14 +2,17 @@
 // Component tests for the battle screen: End turn, engine errors, keyboard play and the CPU turn.
 
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { STARTER_CARDS, getCard } from '../../src/engine'
 import { Battle } from '../../src/ui/Battle'
+import { markGuideSeen } from '../../src/ui/guideStorage'
 import { newBattle } from '../../src/ui/matchSetup'
 import { SPROUT, TEST_WALL, TIDE_GUARD } from '../fixtures/testCards'
 import { placeCreature } from '../helpers'
 
 afterEach(cleanup)
+// These tests are about the board, so act like a returning visitor: no How to Play popup.
+beforeEach(markGuideSeen)
 
 /** The two locked parts of the board (CPU side + turn bar, and the player's side + hand). */
 function boardParts(container: HTMLElement): Element[] {
