@@ -83,6 +83,18 @@ describe('upgrading an environment', () => {
     expect(log()).toBe(`You upgraded ${SERENE_LAKE.name} to ${FROZEN_LAKE.name}`)
   })
 
+  it('still shows the discounted cost when the upgrade cannot be afforded yet, dimmed', () => {
+    const state = yourTurn(FROZEN_LAKE)
+    state.players[0].mana = 1 // upgrading costs 2
+    state.players[0].manaReserve = 0
+    state.players[0].environment = { uid: nextUid++, card: SERENE_LAKE }
+    render(<Battle initialState={state} />)
+
+    const frozen = handCard(FROZEN_LAKE.name)
+    expect(within(frozen).getByLabelText('Upgrade cost 2, full cost 4').textContent).toBe('2')
+    expect(frozen.className).toContain('dimmed')
+  })
+
   it('shows the earlier form on an upgrade card', () => {
     render(<CardView card={FROZEN_LAKE} />)
     expect(screen.getByText(`Upgrades from ${SERENE_LAKE.name}`)).toBeTruthy()

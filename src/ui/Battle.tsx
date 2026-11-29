@@ -276,19 +276,24 @@ export function Battle({
   for (const uid of equipTargets.keys()) playableUids.add(uid)
   /** Creatures to glow orange: where the selected equipment can go. */
   const equippableUids = new Set(equipCardUid !== null ? (equipTargets.get(equipCardUid) ?? []) : [])
-  const evolveCosts = new Map<number, number>()
   const human = state.players[HUMAN]
-  for (const [cardUid, [targetUid]] of evolveTargets) {
-    const card = human.hand.find((c) => c.uid === cardUid)!.card
-    const earlier = human.creatures.find((c) => c.uid === targetUid)!.card
-    evolveCosts.set(cardUid, evolveCost(card, earlier))
+  // Discounted costs come from the hand and board, not from the legal moves, so a
+  // card you can't afford yet still shows what it will cost. Whether it lights up
+  // is still decided by the legal moves above.
+  /** Evolve: the cost of each evolved card in hand whose earlier form is on your board. */
+  const evolveCosts = new Map<number, number>()
+  for (const { uid, card } of human.hand) {
+    if (card.type !== 'creature' || card.evolvesFrom === '') continue
+    const earlier = human.creatures.find((c) => c.card.id === card.evolvesFrom)
+    if (earlier) evolveCosts.set(uid, evolveCost(card, earlier.card))
   }
-  // Upgrade: the discounted cost of each environment in hand that upgrades the one in your slot.
+  /** Upgrade: the cost of each environment in hand that upgrades the one in your slot. */
   const upgradeCosts = new Map<number, number>()
-  for (const a of legal) {
-    if (a.type !== 'upgradeEnvironment') continue
-    const card = human.hand.find((c) => c.uid === a.cardUid)!.card
-    upgradeCosts.set(a.cardUid, upgradeCost(card, human.environment!.card))
+  const slot = human.environment
+  for (const { uid, card } of human.hand) {
+    if (card.type === 'environment' && slot && card.upgradesFrom === slot.card.id) {
+      upgradeCosts.set(uid, upgradeCost(card, slot.card))
+    }
   }
   /** Creatures to glow purple: the selected card's options, or every creature some hand card can evolve. */
   const evolvableUids = new Set(

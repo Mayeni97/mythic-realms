@@ -248,6 +248,16 @@ describe('Battle evolve', () => {
     expect(boardCreatures(container)[0].className).toContain('highlight-evolve')
   })
 
+  it('still shows the discounted cost when the evolve cannot be afforded yet, dimmed', () => {
+    const state = setup(1)
+    state.players[0].mana = 1 // evolving costs 2
+    const { container } = render(<Battle initialState={state} />)
+
+    expect(within(drakeInHand()).getByLabelText('Evolve cost 2, full cost 4').textContent).toBe('2')
+    expect(drakeInHand().className).toContain('dimmed')
+    expect(boardCreatures(container)[0].className).not.toContain('highlight-evolve')
+  })
+
   it('evolves with one click when only one creature can be evolved', () => {
     const { container } = render(<Battle initialState={setup(1)} />)
     fireEvent.click(drakeInHand())
