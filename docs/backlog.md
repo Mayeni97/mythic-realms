@@ -8,7 +8,7 @@ Ideas to look at once the rudimentary product works (after E1 and E2). Not sched
 
 ## Screen and UI
 - [ ] Choose which slot a creature goes in, instead of the first empty slot.
-- [ ] On screen how to play instructions for new players.
+- [x] On screen how to play instructions for new players.
 - [ ] A small avatar image for each player, next to their HP panel.
 
 ## Testing
