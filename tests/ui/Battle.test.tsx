@@ -2,7 +2,7 @@
 // Component tests for the battle screen: End turn, engine errors, keyboard play and the CPU turn.
 
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { STARTER_CARDS, getCard } from '../../src/engine'
 import { Battle } from '../../src/ui/Battle'
 import { newBattle } from '../../src/ui/matchSetup'
@@ -133,5 +133,62 @@ describe('Battle', () => {
 
     expect(log.closest('[inert]')).toBeNull()
     expect(boardParts(container)).toHaveLength(2)
+  })
+})
+
+describe('Battle seed', () => {
+  /** Make randomSeed() return `seed`, so tests know which seed a new match gets. */
+  function fixRandomSeed(seed: number) {
+    vi.spyOn(globalThis.crypto, 'getRandomValues').mockImplementation((array) => {
+      ;(array as Uint32Array)[0] = seed
+      return array
+    })
+  }
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+    window.history.replaceState(null, '', '/')
+  })
+
+  it('starts with a random seed and shows it in the corner', () => {
+    fixRandomSeed(777)
+    render(<Battle />)
+    expect(screen.getByLabelText('Match seed').textContent).toBe('Seed 777')
+
+    // The hand on screen is the one seed 777 deals.
+    const expectedHand = newBattle(777).players[0].hand.map((c) => c.card.name)
+    const shownHand = within(screen.getByLabelText('Hand')).getAllByRole('button').map((el) => el.getAttribute('aria-label'))
+    expect(shownHand).toEqual(expectedHand)
+  })
+
+  it('uses the seed from the page address, ignoring the random one', () => {
+    fixRandomSeed(777)
+    window.history.replaceState(null, '', '/?seed=12345')
+    render(<Battle />)
+    expect(screen.getByLabelText('Match seed').textContent).toBe('Seed 12345')
+  })
+
+  it('falls back to a random seed when the address seed is not valid', () => {
+    fixRandomSeed(777)
+    window.history.replaceState(null, '', '/?seed=abc')
+    render(<Battle />)
+    expect(screen.getByLabelText('Match seed').textContent).toBe('Seed 777')
+  })
+
+  it('starts Play again with a new random seed and removes the seed from the address', () => {
+    window.history.replaceState(null, '', '/?seed=12345&debug=1')
+    const state = newBattle(12345)
+    state.players[1].hp = 1
+    placeCreature(state, 0, getCard('fire-young-fire-drake'))
+    const { container } = render(<Battle initialState={state} />)
+    expect(screen.getByLabelText('Match seed').textContent).toBe('Seed 12345')
+
+    fireEvent.click(container.querySelector('.creature-slot .card')!)
+    fireEvent.click(screen.getByLabelText('CPU stats'))
+    fixRandomSeed(888)
+    fireEvent.click(screen.getByRole('button', { name: 'Play again' }))
+
+    expect(screen.getByLabelText('Match seed').textContent).toBe('Seed 888')
+    expect(window.location.search).toBe('?debug=1')
   })
 })

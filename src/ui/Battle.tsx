@@ -16,7 +16,7 @@ import {
 import type { CardHighlight } from './Card'
 import { describeCpuMove } from './cpuLog'
 import { Hand } from './Hand'
-import { newBattle } from './matchSetup'
+import { newBattle, randomSeed, seedFromAddress } from './matchSetup'
 import { PlayerSide } from './PlayerSide'
 import { TurnBar } from './TurnBar'
 import { VictoryScreen } from './VictoryScreen'
@@ -35,15 +35,28 @@ function sameTarget(a: AttackTarget, b: AttackTarget): boolean {
   return a.uid === b.uid
 }
 
+/** The first match uses ?seed=... from the page address if there is one, otherwise a random seed. */
+function firstMatch(): MatchState {
+  return newBattle(seedFromAddress(window.location.search) ?? randomSeed())
+}
+
+/** Remove ?seed=... from the address, so reloading doesn't replay an old match. */
+function clearSeedFromAddress() {
+  const url = new URL(window.location.href)
+  if (!url.searchParams.has('seed')) return
+  url.searchParams.delete('seed')
+  window.history.replaceState(window.history.state, '', url)
+}
+
 export interface BattleProps {
-  /** Starting state, mainly for tests. Defaults to the seeded starter match. */
+  /** Starting state, mainly for tests. Defaults to a match from the address seed or a random seed. */
   initialState?: MatchState
   /** Pause between CPU moves in milliseconds. Tests set this to 0. */
   cpuDelayMs?: number
 }
 
 export function Battle({ initialState, cpuDelayMs = CPU_DELAY_MS }: BattleProps) {
-  const [state, setState] = useState<MatchState>(() => initialState ?? newBattle())
+  const [state, setState] = useState<MatchState>(() => initialState ?? firstMatch())
   const [attackerUid, setAttackerUid] = useState<number | null>(null)
   const [message, setMessage] = useState<string | null>(null)
   const [cpuLog, setCpuLog] = useState<string>('')
@@ -145,7 +158,8 @@ export function Battle({ initialState, cpuDelayMs = CPU_DELAY_MS }: BattleProps)
   }
 
   function playAgain() {
-    setState(newBattle())
+    clearSeedFromAddress()
+    setState(newBattle(randomSeed()))
     setAttackerUid(null)
     setMessage(null)
     setCpuLog('')
@@ -182,6 +196,11 @@ export function Battle({ initialState, cpuDelayMs = CPU_DELAY_MS }: BattleProps)
           playableUids={playableUids}
           onPlay={(uid) => run({ type: 'summon', cardUid: uid })}
         />
+      </div>
+
+      {/* Shown so a match can be replayed by opening the page with ?seed=<this number>. */}
+      <div className="seed-label" aria-label="Match seed">
+        Seed {state.seed}
       </div>
 
       {state.winner !== null && <VictoryScreen winnerLabel={PLAYER_LABELS[state.winner]} onPlayAgain={playAgain} />}
