@@ -19,6 +19,8 @@ import type {
   MatchState,
   PlayerIndex,
   PlayerState,
+  SetTrap,
+  TrapTrigger,
 } from './types'
 
 /** The deepest an effect chain may go. One step = one card's effects firing. */
@@ -29,9 +31,11 @@ interface PendingTrigger {
   trigger: EffectTrigger
   card: Card
   owner: PlayerIndex
-  /** The creature on the board. For onDeath it is already in the graveyard; for onCast it is the spell. */
+  /** The creature on the board. For onDeath it is already in the graveyard; for onCast and traps it is the card. */
   uid: number
   depth: number
+  /** Traps only: the enemy creature that set the trap off. */
+  triggeringUid?: number
 }
 
 /** One thing an effect is applied to. */
@@ -113,6 +117,11 @@ function resolveTargets(draft: MatchState, effect: CardEffect, pending: PendingT
       return creatureTargets(enemy, [...draft.players[enemy].creatures])
     case 'allFriendlyCreatures':
       return creatureTargets(pending.owner, [...draft.players[pending.owner].creatures])
+    case 'triggeringCreature': {
+      // The enemy creature that set off the trap, if it is still on the board.
+      const trigger = pending.triggeringUid === undefined ? undefined : findOnBoard(draft, enemy, pending.triggeringUid)
+      return trigger ? creatureTargets(enemy, [trigger]) : []
+    }
   }
 }
 
@@ -137,7 +146,8 @@ function applyToTarget(draft: MatchState, effect: CardEffect, target: ResolvedTa
         return player.hand.length - before
       }
       case 'restoreDefense':
-        return 0 // players have no defense (the card validator rejects this)
+      case 'cancelAttack':
+        return 0 // only creatures have defense or attack (the card validator rejects this)
     }
   }
 
@@ -161,6 +171,9 @@ function applyToTarget(draft: MatchState, effect: CardEffect, target: ResolvedTa
     }
     case 'drawCards':
       return 0 // creatures have no hand (the card validator rejects this)
+    case 'cancelAttack':
+      // Nothing changes here: the logged entry tells actions.ts to stop the attack.
+      return 1
   }
 }
 
@@ -185,6 +198,7 @@ function fire(draft: MatchState, pending: PendingTrigger): PendingTrigger[] {
         action: effect.action,
         target: logTarget(target),
         amount,
+        ...(pending.card.type === 'trap' ? { fromTrap: true as const } : {}),
       })
       if (draft.phase === 'gameOver') return []
     }
@@ -252,11 +266,52 @@ function effectHasTarget(state: MatchState, effect: CardEffect, owner: PlayerInd
     case 'allFriendlyCreatures':
       return state.players[owner].creatures.length > 0
     case 'self':
-      return false // a spell has no body (the card validator rejects this for spells)
+    case 'triggeringCreature':
+      return false // spells have no body and are never set off (the card validator rejects these)
   }
 }
 
 /** A spell can be cast when at least one of its effects has something to hit. */
 export function spellHasTarget(state: MatchState, card: Card, owner: PlayerIndex): boolean {
   return card.effects.some((effect) => effect.trigger === 'onCast' && effectHasTarget(state, effect, owner))
+}
+
+// ---------- Traps ----------
+
+/**
+ * The player's traps that would fire for this trigger right now, in slot order.
+ * A trap set this turn is not armed yet: it can only fire on a later turn.
+ */
+export function armedTraps(state: MatchState, owner: PlayerIndex, trigger: TrapTrigger): SetTrap[] {
+  return state.players[owner].traps.filter(
+    (trap) => trap.setOnTurn < state.turn && trap.card.effects.some((e) => e.trigger === trigger),
+  )
+}
+
+/**
+ * Fire a trap: take it out of its slot, log it, resolve its effects (and
+ * anything they cause), then put it in its owner's graveyard.
+ * Returns whether one of its effects cancelled the attack.
+ */
+export function fireTrap(
+  draft: MatchState,
+  owner: PlayerIndex,
+  trapUid: number,
+  trigger: TrapTrigger,
+  triggeringUid: number,
+): { cancelled: boolean } {
+  const player = draft.players[owner]
+  const trap = player.traps.find((t) => t.uid === trapUid)
+  if (!trap) return { cancelled: false }
+  player.traps = player.traps.filter((t) => t.uid !== trapUid)
+
+  draft.effectLog.push({ kind: 'trapFired', owner, card: trap.card })
+  const logStart = draft.effectLog.length
+  resolve(draft, [{ trigger, card: trap.card, owner, uid: trap.uid, depth: 1, triggeringUid }])
+  player.graveyard.push({ uid: trap.uid, card: trap.card })
+
+  const cancelled = draft.effectLog
+    .slice(logStart)
+    .some((e) => e.kind === 'effect' && e.action === 'cancelAttack' && e.source === trap.card.name && e.owner === owner)
+  return { cancelled }
 }

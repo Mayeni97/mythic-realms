@@ -32,6 +32,12 @@ export function describeCpuMove(before: MatchState, action: Action): string {
       const name = cpu.hand.find((c) => c.uid === action.cardUid)?.card.name ?? 'a spell'
       return `CPU cast ${name}`
     }
+    case 'setTrap':
+      // Never name it: the trap is face down.
+      return 'CPU set a trap'
+    case 'respondToTrap':
+      // Battle shows the fired trap's own log lines instead.
+      return action.trapUid === null ? 'CPU did not use a trap' : 'CPU used a trap'
     case 'endTurn':
       return 'CPU ended its turn'
   }

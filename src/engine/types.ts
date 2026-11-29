@@ -29,6 +29,13 @@ export type EffectTrigger =
   | 'startOfTurn'
   /** A spell is cast from the hand. Spells only, and the only trigger spells use. */
   | 'onCast'
+  /** Traps only: an enemy creature declares an attack on you or one of your creatures, before damage. */
+  | 'onEnemyAttack'
+  /** Traps only: the enemy summons or evolves a creature. */
+  | 'onEnemySummon'
+
+/** The two triggers a trap can use. */
+export type TrapTrigger = 'onEnemyAttack' | 'onEnemySummon'
 
 /** What an effect does. */
 export type EffectAction =
@@ -38,6 +45,8 @@ export type EffectAction =
   | 'drawCards'
   /** Restore defense, but never above max defense. */
   | 'restoreDefense'
+  /** Traps only (onEnemyAttack): the attack is stopped and deals no damage. */
+  | 'cancelAttack'
 
 /** Who an effect hits. Picked automatically, no clicking. */
 export type EffectTarget =
@@ -47,6 +56,8 @@ export type EffectTarget =
   | 'randomEnemyCreature'
   | 'allEnemyCreatures'
   | 'allFriendlyCreatures'
+  /** Traps only: the enemy creature that set the trap off. */
+  | 'triggeringCreature'
 
 /** One effect on a card, for example "onSummon: dealDamage 1 to randomEnemyCreature". */
 export interface CardEffect {
@@ -107,6 +118,12 @@ export interface CreatureOnBoard extends CardInstance {
   equipment: CardInstance[]
 }
 
+/** A trap set face down in a trap slot. */
+export interface SetTrap extends CardInstance {
+  /** The match turn it was set on. It can only fire on a later turn. */
+  setOnTurn: number
+}
+
 // ---------- Players and match ----------
 
 /** Players are referred to by index: 0 or 1. */
@@ -125,8 +142,8 @@ export interface PlayerState {
   hand: CardInstance[]
   /** Creatures on the battlefield, at most settings.maxCreatures. */
   creatures: CreatureOnBoard[]
-  /** Face down traps, at most settings.maxTraps (Milestone E). */
-  traps: CardInstance[]
+  /** Face down traps, at most settings.maxTraps. Only their owner may look at them. */
+  traps: SetTrap[]
   environment: CardInstance | null
   graveyard: CardInstance[]
 }
@@ -162,6 +179,24 @@ export interface MatchState {
   settings: Settings
   /** Every effect that fired during the latest action, in order. Cleared at the start of each action. */
   effectLog: EffectLogEntry[]
+  /**
+   * An enemy action matched some of the defender's traps. The match waits here
+   * until the defender sends respondToTrap; nothing else is legal meanwhile.
+   */
+  pendingTrap: PendingTrap | null
+}
+
+/** A paused trap choice. */
+export interface PendingTrap {
+  /** The player who chooses: the owner of the matching traps. */
+  defender: PlayerIndex
+  trigger: TrapTrigger
+  /** The defender's traps that match, in slot order. */
+  trapUids: number[]
+  /** The enemy creature that set the traps off. */
+  triggeringUid: number
+  /** onEnemyAttack only: the attack waiting to finish once the choice is made. */
+  attack: { attackerUid: number; target: AttackTarget } | null
 }
 
 /** Who an effect was applied to, for the log. Creature names are kept, since the creature may be gone. */
@@ -180,7 +215,11 @@ export type EffectLogEntry =
       target: EffectLogTarget
       /** How much actually happened: damage dealt, HP healed, cards drawn, defense restored. */
       amount: number
+      /** Set when the source is a trap. */
+      fromTrap?: true
     }
+  /** A trap was flipped face up and fired. Its effects follow in the log. */
+  | { kind: 'trapFired'; owner: PlayerIndex; card: Card }
   /** The chain went deeper than the step limit and the rest was skipped. */
   | { kind: 'chainStopped'; limit: number }
 
@@ -197,6 +236,10 @@ export type Action =
   | { type: 'attack'; attackerUid: number; target: AttackTarget }
   /** Cast the spell `cardUid` from your hand. Its effects pick their own targets. */
   | { type: 'castSpell'; cardUid: number }
+  /** Set the trap `cardUid` from your hand face down in a free trap slot. */
+  | { type: 'setTrap'; cardUid: number }
+  /** The defender answers a pending trap choice: fire trap `trapUid`, or none (null). */
+  | { type: 'respondToTrap'; trapUid: number | null }
   | { type: 'endTurn' }
 
 export type ErrorCode =
@@ -217,6 +260,14 @@ export type ErrorCode =
   | 'NOT_A_SPELL'
   /** None of the spell's effects has anything to hit, for example no enemy creatures. */
   | 'NO_VALID_TARGET'
+  | 'NOT_A_TRAP'
+  | 'TRAP_SLOTS_FULL'
+  /** A trap choice is waiting; only respondToTrap is allowed. */
+  | 'TRAP_CHOICE_PENDING'
+  /** respondToTrap was sent, but there is no choice to answer. */
+  | 'NO_TRAP_CHOICE'
+  /** respondToTrap named a trap that is not one of the matching traps. */
+  | 'TRAP_NOT_MATCHING'
 
 export interface EngineError {
   code: ErrorCode

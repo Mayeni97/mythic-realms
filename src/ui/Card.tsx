@@ -39,7 +39,10 @@ function nameOf(cardId: string): string {
 }
 
 export function Card({ card, hp, defense, dimmed = false, highlight = 'none', evolveCost, onClick }: CardProps) {
-  const isSpell = card.type === 'spell'
+  // Only creatures have a body with stats; spells and traps show none.
+  const isCreature = card.type === 'creature'
+  // "creature · Drake", or just "Spell" / "Trap" for cards without a body.
+  const typeLine = isCreature ? `${card.type} · ${card.family}` : `${card.type[0].toUpperCase()}${card.type.slice(1)}`
   const currentHp = hp ?? card.hp ?? 0
   const currentDefense = defense ?? card.defense ?? 0
   // Only a shield that existed and has been used up counts as broken.
@@ -87,8 +90,8 @@ export function Card({ card, hp, defense, dimmed = false, highlight = 'none', ev
         )}
       </header>
 
-      {/* Spells have no HP, attack or defense, so they show no stats bar. */}
-      {!isSpell && (
+      {/* Spells and traps have no HP, attack or defense, so they show no stats bar. */}
+      {isCreature && (
         <div className="card-stats">
           <span className="stat stat-hp" aria-label="HP">
             ❤️ {currentHp}
@@ -128,7 +131,7 @@ export function Card({ card, hp, defense, dimmed = false, highlight = 'none', ev
       </p>
 
       <footer className="card-type">
-        <span>{isSpell ? 'Spell' : `${card.type} · ${card.family}`}</span>
+        <span>{typeLine}</span>
         <span className={`rarity-gem rarity-${card.rarity.toLowerCase()}`} title={card.rarity} />
       </footer>
     </article>

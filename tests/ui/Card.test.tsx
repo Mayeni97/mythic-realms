@@ -79,4 +79,14 @@ describe('Card', () => {
     expect(screen.getByText('Deal 4 damage to a random enemy creature.')).toBeTruthy()
     expect(screen.getByText('Deal 2 damage to the enemy player.')).toBeTruthy()
   })
+
+  it('shows a trap with no stats bar, its trigger in each effect line, and Trap on the type line', () => {
+    const ward = getCard('light-mirror-ward')
+    const { container } = render(<Card card={ward} />)
+
+    expect(container.querySelector('.card-stats')).toBeNull()
+    expect(container.querySelector('.card-type')!.textContent).toBe('Trap')
+    expect(screen.getByText('When an enemy attacks: cancel the attack.')).toBeTruthy()
+    expect(screen.getByText('When an enemy attacks: deal 3 damage to the attacker.')).toBeTruthy()
+  })
 })

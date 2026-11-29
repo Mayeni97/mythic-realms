@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  CANCEL_ATTACK_COST,
   POWER_BUDGETS,
   SPELL_BUDGET_BONUS,
   STARTER_CARDS,
@@ -25,6 +26,7 @@ const CREATURE_FIELDS = ['hp', 'attack', 'defense']
 
 const CREATURES = STARTER_CARDS.filter((c) => c.type === 'creature')
 const SPELLS = STARTER_CARDS.filter((c) => c.type === 'spell')
+const TRAPS = STARTER_CARDS.filter((c) => c.type === 'trap')
 const ELEMENTS = ['Fire', 'Water', 'Earth', 'Wind', 'Light', 'Shadow']
 
 /** Build a deck by taking up to MAX_COPIES of each card in order until it is full. */
@@ -47,11 +49,29 @@ function goodSpell(overrides: Record<string, unknown> = {}): Record<string, unkn
   return { ...spell, ...overrides }
 }
 
+/** A valid cost 2 trap to start from. */
+function goodTrap(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  const trap = structuredClone(TRAPS.find((c) => c.cost === 2)!) as unknown as Record<string, unknown>
+  return { ...trap, ...overrides }
+}
+
 describe('starter card set', () => {
-  it('has 36 cards: 30 creatures and 6 spells', () => {
-    expect(STARTER_CARDS).toHaveLength(36)
+  it('has 42 cards: 30 creatures, 6 spells and 6 traps', () => {
+    expect(STARTER_CARDS).toHaveLength(42)
     expect(CREATURES).toHaveLength(30)
     expect(SPELLS).toHaveLength(6)
+    expect(TRAPS).toHaveLength(6)
+  })
+
+  it('has one trap per element, costing 1 to 4, each with one trap trigger', () => {
+    expect(new Set(TRAPS.map((c) => c.element)).size).toBe(6)
+    for (const trap of TRAPS) {
+      expect(trap.cost, trap.id).toBeGreaterThanOrEqual(1)
+      expect(trap.cost, trap.id).toBeLessThanOrEqual(4)
+      const triggers = new Set(trap.effects.map((e) => e.trigger))
+      expect(triggers.size, trap.id).toBe(1)
+      expect(['onEnemyAttack', 'onEnemySummon']).toContain([...triggers][0])
+    }
   })
 
   it('gives every card all required fields, and creatures their stats', () => {
@@ -237,12 +257,43 @@ describe('validateCards', () => {
     }
   })
 
+  it('gives traps the spell budget, with cancelAttack costing 3', () => {
+    expect(budgetFor({ type: 'trap', cost: 2 })).toBe(POWER_BUDGETS[2] + SPELL_BUDGET_BONUS)
+    expect(effectCost({ trigger: 'onEnemyAttack', action: 'cancelAttack', target: 'triggeringCreature', amount: 1 })).toBe(
+      CANCEL_ATTACK_COST,
+    )
+    // Gale Snare at cost 1 would be fine (3 of 5); cancel + 3 damage at cost 1 is 6, over 5.
+    const cancel = { trigger: 'onEnemyAttack', action: 'cancelAttack', target: 'triggeringCreature', amount: 1 }
+    const hit = { trigger: 'onEnemyAttack', action: 'dealDamage', target: 'triggeringCreature', amount: 3 }
+    expect(() => validateCards([goodTrap({ cost: 1, effects: [cancel] })])).not.toThrow()
+    expect(() => validateCards([goodTrap({ cost: 1, effects: [cancel, hit] })])).toThrow('power 6 is over the budget of 5')
+  })
+
+  it('rejects traps and trap effects that break the trap rules', () => {
+    const cancel = { trigger: 'onEnemyAttack', action: 'cancelAttack', target: 'triggeringCreature', amount: 1 }
+    const hit = { trigger: 'onEnemySummon', action: 'dealDamage', target: 'triggeringCreature', amount: 1 }
+    const check = (card: Record<string, unknown>) => () => validateCards([card])
+    expect(check(goodTrap({ hp: 1 }))).toThrow('traps have no "hp"')
+    expect(check(goodTrap({ effects: [] }))).toThrow('traps need at least one effect')
+    expect(check(goodTrap({ effects: [{ ...hit, trigger: 'onSummon' }] }))).toThrow('trap effects must use')
+    expect(check(goodTrap({ effects: [cancel, hit] }))).toThrow("all of a trap's effects must use the same trigger")
+    expect(check(goodTrap({ effects: [{ ...hit, target: 'self', action: 'heal' }] }))).toThrow('traps cannot target "self"')
+    expect(check(goodTrap({ effects: [{ ...cancel, trigger: 'onEnemySummon' }] }))).toThrow('"cancelAttack" needs the "onEnemyAttack" trigger')
+    expect(check(goodTrap({ effects: [{ ...cancel, target: 'enemyPlayer' }] }))).toThrow('"cancelAttack" must target "triggeringCreature"')
+    expect(check(goodTrap({ effects: [{ ...cancel, amount: 2 }] }))).toThrow('"cancelAttack" must have an amount of 1')
+    // Creatures and spells may not use the trap only parts.
+    expect(check(goodCard({ effects: [{ ...hit, trigger: 'onSummon' }] }))).toThrow('only traps can target "triggeringCreature"')
+    expect(check(goodSpell({ effects: [{ ...hit, trigger: 'onEnemySummon', target: 'enemyPlayer' }] }))).toThrow(
+      'only traps can use the "onEnemyAttack" and "onEnemySummon" triggers',
+    )
+  })
+
   it('rejects a bad stat on a card that is not a creature', () => {
-    expect(() => validateCards([goodCard({ type: 'trap', hp: 'bad' })])).toThrow('"hp" must be a whole number')
+    expect(() => validateCards([goodCard({ type: 'equipment', hp: 'bad' })])).toThrow('"hp" must be a whole number')
   })
 
   it('accepts a card that is not a creature with its stats left out', () => {
-    const card = goodCard({ type: 'trap' })
+    const card = goodCard({ type: 'equipment' })
     delete card.hp
     delete card.attack
     delete card.defense

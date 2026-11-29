@@ -7,7 +7,13 @@
 //      blow would destroy, otherwise the enemy player. Guard and Flying are
 //      respected for free, since getLegalActions only lists allowed targets.
 //      If Guard blocks the player, it hits the weakest allowed creature.
-//   6. End the turn.
+//   6. If a trap slot is free, set the most expensive trap it can afford.
+//   7. End the turn.
+// When one of its own traps matches an enemy action, it fires the first trap
+// that would cancel the attack or destroy the creature that set it off, and
+// otherwise chooses none.
+// The CPU only ever decides from viewFor(state, cpu), where the opponent's face
+// down traps are hidden, so it never knows what the player has set.
 // Once the match is over there is no legal move, so it returns null instead.
 // Ties are broken with the match's seeded random generator, so the same seed
 // always plays the same game.
@@ -17,7 +23,8 @@ import { applyDamage } from './damage'
 import { getLegalActions } from './legalActions'
 import { nextInt } from './random'
 import { opponentOf } from './turn'
-import type { Action, ActionResult, AttackTarget, MatchState } from './types'
+import type { Action, ActionResult, AttackTarget, MatchState, PendingTrap } from './types'
+import { viewFor } from './visibility'
 
 /** The move the CPU picked, plus the random generator state to store afterwards. */
 export interface CpuChoice {
@@ -35,8 +42,9 @@ type EvolveAction = Extract<Action, { type: 'evolve' }>
 type SummonAction = Extract<Action, { type: 'summon' }>
 type AttackAction = Extract<Action, { type: 'attack' }>
 type SpellAction = Extract<Action, { type: 'castSpell' }>
+type TrapAction = Extract<Action, { type: 'setTrap' }>
 /** Actions that play a card from the hand. */
-type HandCardAction = EvolveAction | SummonAction | SpellAction
+type HandCardAction = EvolveAction | SummonAction | SpellAction | TrapAction
 
 /** Pick one item. Only a real tie (2 or more items) uses up a random number. */
 function pickOne<T>(items: readonly T[], rngState: number): { item: T; rngState: number } {
@@ -109,6 +117,32 @@ function chooseAttack(state: MatchState, attacks: AttackAction[], rngState: numb
  * Returns null when there is no legal move at all, which means the match is over.
  */
 export function chooseAction(state: MatchState): CpuChoice | null {
+  if (state.phase === 'gameOver') return null
+  // A trap choice is answered by the defender; everything else by the active player.
+  const pending = state.pendingTrap
+  if (pending) return { action: chooseTrapResponse(viewFor(state, pending.defender), pending), rngState: state.rngState }
+  return chooseTurnAction(viewFor(state, state.activePlayer))
+}
+
+/**
+ * Fire the first matching trap that would cancel the attack or destroy the
+ * creature that set it off. Each trap is tried on the engine (which returns a
+ * copy). Otherwise choose none.
+ */
+function chooseTrapResponse(view: MatchState, pending: PendingTrap): Action {
+  const enemy = opponentOf(pending.defender)
+  for (const trapUid of pending.trapUids) {
+    const result = applyAction(view, { type: 'respondToTrap', trapUid })
+    if (!result.ok) continue
+    const cancelled = result.state.effectLog.some((e) => e.kind === 'effect' && e.action === 'cancelAttack')
+    const destroyed = !result.state.players[enemy].creatures.some((c) => c.uid === pending.triggeringUid)
+    if (cancelled || destroyed) return { type: 'respondToTrap', trapUid }
+  }
+  return { type: 'respondToTrap', trapUid: null }
+}
+
+/** The active player's move, decided from its own view of the match. */
+function chooseTurnAction(state: MatchState): CpuChoice | null {
   const legal = getLegalActions(state)
   if (legal.length === 0) return null
 
@@ -127,6 +161,10 @@ export function chooseAction(state: MatchState): CpuChoice | null {
 
   const attacks = legal.filter((a): a is AttackAction => a.type === 'attack')
   if (attacks.length > 0) return chooseAttack(state, attacks, state.rngState)
+
+  // Nothing better to do: set a trap (legal only while a slot is free).
+  const traps = legal.filter((a): a is TrapAction => a.type === 'setTrap')
+  if (traps.length > 0) return chooseMostExpensive(state, traps, state.rngState)
 
   return { action: { type: 'endTurn' }, rngState: state.rngState }
 }

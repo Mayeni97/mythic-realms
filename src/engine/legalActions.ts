@@ -1,4 +1,4 @@
-import { validateAttack, validateCastSpell, validateEvolve, validateSummon } from './actions'
+import { validateAttack, validateCastSpell, validateEvolve, validateSetTrap, validateSummon } from './actions'
 import { opponentOf } from './turn'
 import type { Action, AttackTarget, MatchState } from './types'
 
@@ -25,6 +25,19 @@ function spellActions(state: MatchState): Action[] {
     .map((c) => ({ type: 'castSpell', cardUid: c.uid }))
 }
 
+/** One setTrap action for each trap in hand that can be paid for, while a trap slot is free. */
+function trapActions(state: MatchState): Action[] {
+  return state.players[state.activePlayer].hand
+    .filter((c) => c.card.type === 'trap' && validateSetTrap(state, c.uid) === null)
+    .map((c) => ({ type: 'setTrap', cardUid: c.uid }))
+}
+
+/** While a trap choice is pending: fire one of the matching traps, or none. */
+function trapResponses(state: MatchState): Action[] {
+  const uids = state.pendingTrap?.trapUids ?? []
+  return [...uids.map((trapUid): Action => ({ type: 'respondToTrap', trapUid })), { type: 'respondToTrap', trapUid: null }]
+}
+
 function attackTargets(state: MatchState): AttackTarget[] {
   const enemies = state.players[opponentOf(state.activePlayer)].creatures
   return [{ kind: 'player' }, ...enemies.map((c): AttackTarget => ({ kind: 'creature', uid: c.uid }))]
@@ -39,13 +52,19 @@ function attackActions(state: MatchState): Action[] {
   )
 }
 
-/** Every legal move for the active player. Empty once the match is over. */
+/**
+ * Every legal move. Empty once the match is over. Normally these are the
+ * active player's moves; while a trap choice is pending, they are only the
+ * defender's respondToTrap choices (see state.pendingTrap.defender).
+ */
 export function getLegalActions(state: MatchState): Action[] {
   if (state.phase === 'gameOver') return []
+  if (state.pendingTrap) return trapResponses(state)
   return [
     ...evolveActions(state),
     ...summonActions(state),
     ...spellActions(state),
+    ...trapActions(state),
     ...attackActions(state),
     { type: 'endTurn' },
   ]

@@ -2,6 +2,9 @@
 // No game rules live here: legality comes from getLegalActions, every player
 // move goes through applyAction, and the CPU's moves come from playCpuAction.
 // Engine errors are shown as a short message.
+// Traps: when one of your traps matches a CPU action, the match pauses and the
+// TrapChoice popup asks you; the CPU waits. When a CPU trap matches your action,
+// the CPU answers it. A trap that fires is shown face up for a moment.
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
@@ -11,6 +14,7 @@ import {
   playCpuAction,
   type Action,
   type AttackTarget,
+  type Card as CardData,
   type MatchState,
   type PlayerIndex,
 } from '../engine'
@@ -22,6 +26,7 @@ import { Hand } from './Hand'
 import { HowToPlay } from './HowToPlay'
 import { newBattle, randomSeed, seedFromAddress } from './matchSetup'
 import { PlayerSide } from './PlayerSide'
+import { TrapChoice } from './TrapChoice'
 import { TurnBar } from './TurnBar'
 import { VictoryScreen } from './VictoryScreen'
 import './battle.css'
@@ -33,6 +38,28 @@ const PLAYER_LABELS: Record<PlayerIndex, string> = { 0: 'Player', 1: 'CPU' }
 
 /** Pause between CPU moves, so the player can follow what it does. */
 export const CPU_DELAY_MS = 800
+
+/** How long a trap that just fired stays face up. */
+export const TRAP_REVEAL_MS = 1500
+
+/** A trap that fired during the latest action, if any, so it can be shown face up. */
+function firedTrap(state: MatchState): { owner: PlayerIndex; card: CardData } | null {
+  const entry = state.effectLog.find((e) => e.kind === 'trapFired')
+  return entry?.kind === 'trapFired' ? { owner: entry.owner, card: entry.card } : null
+}
+
+/** What set off the trap choice, in words, for the popup. */
+function trapPrompt(state: MatchState): string {
+  const pending = state.pendingTrap
+  if (!pending) return ''
+  const enemy = state.players[CPU]
+  const creature = enemy.creatures.find((c) => c.uid === pending.triggeringUid)?.card.name ?? 'A creature'
+  if (!pending.attack) return `CPU summoned ${creature}.`
+  const { target } = pending.attack
+  if (target.kind === 'player') return `CPU's ${creature} attacks you.`
+  const victim = state.players[HUMAN].creatures.find((c) => c.uid === target.uid)?.card.name ?? 'creature'
+  return `CPU's ${creature} attacks your ${victim}.`
+}
 
 /** The effects that fired during the latest action, as log lines. */
 function effectLines(state: MatchState): string[] {
@@ -70,9 +97,11 @@ export interface BattleProps {
   initialState?: MatchState
   /** Pause between CPU moves in milliseconds. Tests set this to 0. */
   cpuDelayMs?: number
+  /** How long a fired trap stays face up, in milliseconds. */
+  trapRevealMs?: number
 }
 
-export function Battle({ initialState, cpuDelayMs = CPU_DELAY_MS }: BattleProps) {
+export function Battle({ initialState, cpuDelayMs = CPU_DELAY_MS, trapRevealMs = TRAP_REVEAL_MS }: BattleProps) {
   const [state, setState] = useState<MatchState>(() => initialState ?? firstMatch())
   const [attackerUid, setAttackerUid] = useState<number | null>(null)
   /** An evolve card that could evolve more than one creature, waiting for the player to pick one. */
@@ -83,27 +112,50 @@ export function Battle({ initialState, cpuDelayMs = CPU_DELAY_MS }: BattleProps)
   /** The How to Play guide opens by itself on the first visit only. */
   const [guideOpen, setGuideOpen] = useState(() => !hasSeenGuide())
   const closeGuide = useCallback(() => setGuideOpen(false), [])
+  /** A trap that just fired, shown face up in its owner's trap row for a moment. */
+  const [revealed, setRevealed] = useState<{ owner: PlayerIndex; card: CardData } | null>(null)
   const endTurnRef = useRef<HTMLButtonElement>(null)
   const guideButtonRef = useRef<HTMLButtonElement>(null)
-  const guideWasOpen = useRef(false)
+  const popupWasOpen = useRef(false)
   const wasLocked = useRef(false)
 
   const gameOver = state.winner !== null
   const cpuTurn = state.activePlayer === CPU && !gameOver
-  /** The board is locked during the CPU's turn and under the victory and How to Play popups. */
-  const locked = gameOver || cpuTurn || guideOpen
+  const pending = state.pendingTrap
+  /** One of your traps matches a CPU action: the popup asks you, and the CPU waits. */
+  const youChooseTrap = pending?.defender === HUMAN
+  /** One of the CPU's traps matches your action: the CPU answers it. */
+  const cpuChoosesTrap = pending?.defender === CPU
+  /** The CPU moves on its own turn (unless it is waiting for you) and answers its own trap choices. */
+  const cpuShouldAct = !gameOver && !guideOpen && (cpuChoosesTrap || (cpuTurn && !youChooseTrap))
+  /** The board is locked during the CPU's turn, during any trap choice, and under every popup. */
+  const locked = gameOver || cpuTurn || guideOpen || pending !== null
+  const popupOpen = guideOpen || youChooseTrap
 
   // Once the guide has been shown, don't open it by itself again.
   useEffect(() => {
     if (guideOpen) markGuideSeen()
   }, [guideOpen])
 
-  // Closing the guide while the board stays locked (the CPU's turn): the effect
+  // Closing a popup while the board stays locked (the CPU's turn): the effect
   // below can't move focus to End turn, so put it back on the How to play button.
   useEffect(() => {
-    if (guideWasOpen.current && !guideOpen && locked) guideButtonRef.current?.focus()
-    guideWasOpen.current = guideOpen
-  }, [guideOpen, locked])
+    if (popupWasOpen.current && !popupOpen && locked) guideButtonRef.current?.focus()
+    popupWasOpen.current = popupOpen
+  }, [popupOpen, locked])
+
+  // A fired trap stays face up for a moment, then goes back to the graveyard view.
+  useEffect(() => {
+    if (!revealed) return
+    const timer = setTimeout(() => setRevealed(null), trapRevealMs)
+    return () => clearTimeout(timer)
+  }, [revealed, trapRevealMs])
+
+  /** After any move: show the trap that fired, if one did. */
+  function showFiredTrap(next: MatchState) {
+    const fired = firedTrap(next)
+    if (fired) setRevealed(fired)
+  }
 
   // When the board unlocks (your turn again, or Play again), move focus back to End turn.
   useEffect(() => {
@@ -111,18 +163,25 @@ export function Battle({ initialState, cpuDelayMs = CPU_DELAY_MS }: BattleProps)
     wasLocked.current = locked
   }, [locked])
 
-  // CPU turn: make one move after a short pause. The new state re-runs this
-  // effect, so the CPU keeps going until it ends its turn. It pauses while the
-  // How to Play guide is open, so no moves happen behind the popup.
+  // CPU: make one move after a short pause. The new state re-runs this effect,
+  // so the CPU keeps going until it ends its turn. It waits while the How to
+  // Play guide is open or while you choose a trap, so nothing happens behind a popup.
   useEffect(() => {
-    if (!cpuTurn || guideOpen) return
+    if (!cpuShouldAct) return
     const timer = setTimeout(() => {
       const move = playCpuAction(state)
       if (!move) return // match over: nothing to play
       const { action, result } = move
       if (result.ok) {
         setState(result.state)
-        setBattleLog([describeCpuMove(state, action), ...effectLines(result.state)])
+        showFiredTrap(result.state)
+        if (action.type === 'respondToTrap') {
+          // Answering its own trap: show what fired (if anything) without naming an unused trap.
+          const lines = effectLines(result.state)
+          if (lines.length > 0) setBattleLog(lines)
+        } else {
+          setBattleLog([describeCpuMove(state, action), ...effectLines(result.state)])
+        }
         return
       }
       // Should never happen, but never leave the game stuck on the CPU's turn.
@@ -131,10 +190,10 @@ export function Battle({ initialState, cpuDelayMs = CPU_DELAY_MS }: BattleProps)
       if (fallback.ok) setState(fallback.state)
     }, cpuDelayMs)
     return () => clearTimeout(timer)
-  }, [state, cpuTurn, guideOpen, cpuDelayMs])
+  }, [state, cpuShouldAct, cpuDelayMs])
 
-  // Only the player's own options are highlighted; nothing is during the CPU's turn.
-  const legal = cpuTurn ? [] : getLegalActions(state)
+  // Only the player's own options are highlighted; nothing is during the CPU's turn or a trap choice.
+  const legal = cpuTurn || pending ? [] : getLegalActions(state)
   const playableUids = new Set(legal.flatMap((a) => (a.type === 'summon' ? [a.cardUid] : [])))
   const readyAttackers = new Set(legal.flatMap((a) => (a.type === 'attack' ? [a.attackerUid] : [])))
   const legalTargets = legal.flatMap((a) =>
@@ -150,8 +209,8 @@ export function Battle({ initialState, cpuDelayMs = CPU_DELAY_MS }: BattleProps)
   /** Cards that can be summoned at full cost right now, before evolve cards are added below. */
   const summonableUids = new Set(playableUids)
   for (const uid of evolveTargets.keys()) playableUids.add(uid)
-  // Spells that can be cast right now (affordable, with something to target) light up too.
-  for (const a of legal) if (a.type === 'castSpell') playableUids.add(a.cardUid)
+  // Spells that can be cast right now (affordable, with something to target) and traps that can be set light up too.
+  for (const a of legal) if (a.type === 'castSpell' || a.type === 'setTrap') playableUids.add(a.cardUid)
   const evolveCosts = new Map<number, number>()
   const human = state.players[HUMAN]
   for (const [cardUid, [targetUid]] of evolveTargets) {
@@ -172,11 +231,26 @@ export function Battle({ initialState, cpuDelayMs = CPU_DELAY_MS }: BattleProps)
     if (result.ok) {
       setState(result.state)
       setMessage(null)
+      showFiredTrap(result.state)
       // Show the effects your move caused. A move without effects leaves the log as it was.
       if (result.state.effectLog.length > 0) setBattleLog(effectLines(result.state))
     } else {
       setMessage(result.error.message)
     }
+  }
+
+  /** You answered the trap popup: fire that trap, or none. */
+  function respondToTrap(trapUid: number | null) {
+    if (!youChooseTrap) return
+    const result = applyAction(state, { type: 'respondToTrap', trapUid })
+    if (!result.ok) {
+      setMessage(result.error.message)
+      return
+    }
+    setState(result.state)
+    showFiredTrap(result.state)
+    const lines = effectLines(result.state)
+    if (lines.length > 0) setBattleLog(lines)
   }
 
   function attackTarget(target: AttackTarget) {
@@ -186,6 +260,7 @@ export function Battle({ initialState, cpuDelayMs = CPU_DELAY_MS }: BattleProps)
   /**
    * A hand card was clicked.
    * - It's a spell: cast it.
+   * - It's a trap: set it face down.
    * - It can't evolve anything: summon it (the engine explains why if that isn't allowed).
    * - It can evolve exactly one creature and can't be summoned at full cost: evolve it.
    * - Otherwise the player has a choice: select the card and wait. Clicking a purple
@@ -195,8 +270,13 @@ export function Battle({ initialState, cpuDelayMs = CPU_DELAY_MS }: BattleProps)
   function handleHandClick(cardUid: number) {
     if (locked) return
     // A spell is cast straight away; the engine explains if it can't be (cost or no target).
-    if (human.hand.find((c) => c.uid === cardUid)?.card.type === 'spell') {
+    const type = human.hand.find((c) => c.uid === cardUid)?.card.type
+    if (type === 'spell') {
       run({ type: 'castSpell', cardUid })
+      return
+    }
+    if (type === 'trap') {
+      run({ type: 'setTrap', cardUid })
       return
     }
     const targets = evolveTargets.get(cardUid) ?? []
@@ -263,6 +343,8 @@ export function Battle({ initialState, cpuDelayMs = CPU_DELAY_MS }: BattleProps)
         onCreatureClick={(uid) => handleCreatureClick(index, uid)}
         playerTargetable={isEnemy && isLegalTarget({ kind: 'player' })}
         onPlayerClick={isEnemy && attackerUid !== null ? () => attackTarget({ kind: 'player' }) : undefined}
+        ownSide={index === HUMAN}
+        revealedTrap={revealed?.owner === index ? revealed.card : null}
       />
     )
   }
@@ -274,13 +356,14 @@ export function Battle({ initialState, cpuDelayMs = CPU_DELAY_MS }: BattleProps)
     setEvolveCardUid(null)
     setMessage(null)
     setBattleLog([])
+    setRevealed(null)
     clearSeedFromAddress()
   }
 
   return (
     <main className="battle">
-      {/* Both board parts are locked during the CPU's turn and under the victory
-          popup: no clicks, no Tab. The battle log sits between them, outside the
+      {/* Both board parts are locked during the CPU's turn, during a trap choice
+          and under every popup: no clicks, no Tab. The battle log sits between them, outside the
           lock, so screen readers can still announce each move and effect. */}
       <div className="board" inert={locked}>
         {renderSide(CPU, 'top')}
@@ -332,13 +415,21 @@ export function Battle({ initialState, cpuDelayMs = CPU_DELAY_MS }: BattleProps)
         type="button"
         className="guide-button"
         ref={guideButtonRef}
-        inert={guideOpen || gameOver}
+        inert={popupOpen || gameOver}
         onClick={() => setGuideOpen(true)}
       >
         How to play
       </button>
 
       {guideOpen && <HowToPlay onClose={closeGuide} />}
+
+      {youChooseTrap && !guideOpen && (
+        <TrapChoice
+          prompt={trapPrompt(state)}
+          traps={human.traps.filter((t) => pending.trapUids.includes(t.uid))}
+          onChoose={respondToTrap}
+        />
+      )}
 
       {state.winner !== null && <VictoryScreen winnerLabel={PLAYER_LABELS[state.winner]} onPlayAgain={playAgain} />}
     </main>

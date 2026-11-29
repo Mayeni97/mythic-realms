@@ -1,7 +1,10 @@
 // One player's half of the board. The top side is drawn mirrored, so both
 // creature rows sit next to the middle bar.
+// Trap slots: the owner's traps are face down with a Peek button; the enemy's
+// traps are only card backs, and nothing about the card is put on the page.
 
-import type { PlayerState } from '../engine'
+import { useState } from 'react'
+import type { Card as CardData, PlayerState, SetTrap } from '../engine'
 import { Card, type CardHighlight } from './Card'
 import { clickableProps } from './clickable'
 
@@ -20,6 +23,28 @@ export interface PlayerSideProps {
   playerTargetable: boolean
   /** Set when this player can be clicked as an attack target. */
   onPlayerClick?: () => void
+  /** True for the person's own side: their traps can be peeked at. */
+  ownSide: boolean
+  /** A trap of this player's that just fired, shown face up for a moment. */
+  revealedTrap?: CardData | null
+}
+
+/** One of your own face down traps, with a small button to look at it. */
+function OwnTrap({ trap }: { trap: SetTrap }) {
+  const [peeking, setPeeking] = useState(false)
+  return (
+    <div className="slot trap-slot filled">
+      <div className="card-back" aria-label="Your face down trap" />
+      {peeking && (
+        <div className="trap-popout">
+          <Card card={trap.card} />
+        </div>
+      )}
+      <button type="button" className="peek-button" aria-pressed={peeking} onClick={() => setPeeking(!peeking)}>
+        {peeking ? 'Hide' : 'Peek'}
+      </button>
+    </div>
+  )
 }
 
 /** A face down pile (draw pile or graveyard) with a count. */
@@ -37,7 +62,7 @@ function Pile({ name, count }: { name: string; count: number }) {
 export function PlayerSide(props: PlayerSideProps) {
   const { player, label, position, isActive, maxCreatures, maxTraps } = props
   const creatureSlots = Array.from({ length: maxCreatures }, (_, i) => player.creatures[i])
-  const trapSlots = Array.from({ length: maxTraps }, (_, i) => i)
+  const trapSlots = Array.from({ length: maxTraps }, (_, i) => player.traps[i])
 
   const infoClasses = ['player-info', isActive ? 'active' : '', props.playerTargetable ? 'highlight-target' : '']
 
@@ -56,11 +81,32 @@ export function PlayerSide(props: PlayerSideProps) {
           </span>
         </div>
         <div className="slot-group">
-          {trapSlots.map((i) => (
-            <div key={i} className="slot trap-slot">
-              Trap
-            </div>
-          ))}
+          {trapSlots.map((trap, i) => {
+            if (trap && props.ownSide) return <OwnTrap key={trap.uid} trap={trap} />
+            if (trap) {
+              // The enemy's trap: only its back. Its name and effects never reach the page.
+              return (
+                <div key={trap.uid} className="slot trap-slot filled">
+                  <div className="card-back" aria-label="Face down trap" />
+                </div>
+              )
+            }
+            // A trap that just fired is flipped face up in the first free slot for a moment.
+            if (props.revealedTrap && i === player.traps.length) {
+              return (
+                <div key="revealed" className="slot trap-slot filled" aria-label={`Revealed trap ${props.revealedTrap.name}`}>
+                  <div className="trap-popout revealed">
+                    <Card card={props.revealedTrap} />
+                  </div>
+                </div>
+              )
+            }
+            return (
+              <div key={`empty-${i}`} className="slot trap-slot">
+                Trap
+              </div>
+            )
+          })}
         </div>
         <div className="slot environment-slot">Environment</div>
       </div>
