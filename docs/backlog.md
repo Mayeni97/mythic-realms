@@ -30,6 +30,7 @@ Ideas to look at once the basic building blocks are done (after Milestone F). No
 
 ## Deferred edge cases
 Issues that can't happen with the current cards (rule 7 in CLAUDE.md). Recheck when new cards are added.
+- [ ] Environment replacement after game over: if removing the old aura destroys a creature whose onDeath effect ends the match, the new environment is still placed. Decide whether the swap should stop at game over (and what happens to the card and mana), and test it. Only possible with a 0 HP creature.
 
 ## Done
 - [x] New random seed for every match, with the seed shown in a corner for replays.
