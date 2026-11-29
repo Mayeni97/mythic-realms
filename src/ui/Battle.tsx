@@ -5,6 +5,10 @@
 // Traps: when one of your traps matches a CPU action, the match pauses and the
 // TrapChoice popup asks you; the CPU waits. When a CPU trap matches your action,
 // the CPU answers it. A trap that fires is shown face up for a moment.
+// Equipment: click it in your hand, then one of your creatures. Revive: a
+// "choose" revive opens the graveyard viewer to pick from; a "top" revive shows
+// the creature rising out of the graveyard. Your own graveyard can be looked
+// through at any time by clicking it.
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
@@ -21,6 +25,7 @@ import {
 import type { CardHighlight } from './Card'
 import { describeCpuMove } from './cpuLog'
 import { describeEffectLog } from './effectText'
+import { GraveyardViewer } from './GraveyardViewer'
 import { hasSeenGuide, markGuideSeen } from './guideStorage'
 import { Hand } from './Hand'
 import { HowToPlay } from './HowToPlay'
@@ -41,6 +46,18 @@ export const CPU_DELAY_MS = 800
 
 /** How long a trap that just fired stays face up. */
 export const TRAP_REVEAL_MS = 1500
+
+/** How long a creature revived from the top of the graveyard is shown rising out of it. */
+export const REVIVE_RISE_MS = 1200
+
+/** A creature brought back by a "top" revive during the latest action, if any. */
+function risenCreature(state: MatchState): { owner: PlayerIndex; card: CardData } | null {
+  const entry = state.effectLog.find((e) => e.kind === 'effect' && e.action === 'revive')
+  if (entry?.kind !== 'effect' || entry.target.kind !== 'creature') return null
+  const { owner, name } = entry.target
+  const creature = state.players[owner].creatures.findLast((c) => c.card.name === name)
+  return creature ? { owner, card: creature.card } : null
+}
 
 /** A trap that fired during the latest action, if any, so it can be shown face up. */
 function firedTrap(state: MatchState): { owner: PlayerIndex; card: CardData } | null {
@@ -99,13 +116,27 @@ export interface BattleProps {
   cpuDelayMs?: number
   /** How long a fired trap stays face up, in milliseconds. */
   trapRevealMs?: number
+  /** How long a top revived creature is shown rising from the graveyard, in milliseconds. */
+  reviveRiseMs?: number
 }
 
-export function Battle({ initialState, cpuDelayMs = CPU_DELAY_MS, trapRevealMs = TRAP_REVEAL_MS }: BattleProps) {
+export function Battle({
+  initialState,
+  cpuDelayMs = CPU_DELAY_MS,
+  trapRevealMs = TRAP_REVEAL_MS,
+  reviveRiseMs = REVIVE_RISE_MS,
+}: BattleProps) {
   const [state, setState] = useState<MatchState>(() => initialState ?? firstMatch())
   const [attackerUid, setAttackerUid] = useState<number | null>(null)
   /** An evolve card that could evolve more than one creature, waiting for the player to pick one. */
   const [evolveCardUid, setEvolveCardUid] = useState<number | null>(null)
+  /** An equipment card waiting for the player to pick which creature gets it. */
+  const [equipCardUid, setEquipCardUid] = useState<number | null>(null)
+  /** The read only view of your graveyard. */
+  const [graveyardOpen, setGraveyardOpen] = useState(false)
+  const closeGraveyard = useCallback(() => setGraveyardOpen(false), [])
+  /** A creature just revived from the top of a graveyard, shown rising out of it. */
+  const [rising, setRising] = useState<{ owner: PlayerIndex; card: CardData } | null>(null)
   const [message, setMessage] = useState<string | null>(null)
   /** The battle log: the latest CPU move and the effects that fired, for either player. */
   const [battleLog, setBattleLog] = useState<string[]>([])
@@ -126,11 +157,18 @@ export function Battle({ initialState, cpuDelayMs = CPU_DELAY_MS, trapRevealMs =
   const youChooseTrap = pending?.defender === HUMAN
   /** One of the CPU's traps matches your action: the CPU answers it. */
   const cpuChoosesTrap = pending?.defender === CPU
-  /** The CPU moves on its own turn (unless it is waiting for you) and answers its own trap choices. */
-  const cpuShouldAct = !gameOver && !guideOpen && (cpuChoosesTrap || (cpuTurn && !youChooseTrap))
-  /** The board is locked during the CPU's turn, during any trap choice, and under every popup. */
-  const locked = gameOver || cpuTurn || guideOpen || pending !== null
-  const popupOpen = guideOpen || youChooseTrap
+  const pendingRevive = state.pendingRevive
+  /** Your "choose" revive is waiting: the graveyard viewer asks which creature comes back. */
+  const youChooseRevive = pendingRevive?.chooser === HUMAN
+  const cpuChoosesRevive = pendingRevive?.chooser === CPU
+  /** You are answering something: the CPU waits for you. */
+  const youChoose = youChooseTrap || youChooseRevive
+  /** The CPU moves on its own turn (unless it is waiting for you) and answers its own trap and revive choices. */
+  const cpuShouldAct =
+    !gameOver && !guideOpen && !graveyardOpen && (cpuChoosesTrap || cpuChoosesRevive || (cpuTurn && !youChoose))
+  /** The board is locked during the CPU's turn, during any choice, and under every popup. */
+  const locked = gameOver || cpuTurn || guideOpen || graveyardOpen || pending !== null || pendingRevive !== null
+  const popupOpen = guideOpen || graveyardOpen || youChoose
 
   // Once the guide has been shown, don't open it by itself again.
   useEffect(() => {
@@ -151,10 +189,22 @@ export function Battle({ initialState, cpuDelayMs = CPU_DELAY_MS, trapRevealMs =
     return () => clearTimeout(timer)
   }, [revealed, trapRevealMs])
 
-  /** After any move: show the trap that fired, if one did. */
-  function showFiredTrap(next: MatchState) {
+  // A top revived creature rises out of the graveyard for a moment.
+  useEffect(() => {
+    if (!rising) return
+    const timer = setTimeout(() => setRising(null), reviveRiseMs)
+    return () => clearTimeout(timer)
+  }, [rising, reviveRiseMs])
+
+  /**
+   * After any move: show the trap that fired, if one did, and a creature that a
+   * "top" revive brought back. A chosen revive was already seen in the viewer.
+   */
+  function showFiredTrap(next: MatchState, action?: Action) {
     const fired = firedTrap(next)
     if (fired) setRevealed(fired)
+    const risen = action?.type === 'respondToRevive' ? null : risenCreature(next)
+    if (risen) setRising(risen)
   }
 
   // When the board unlocks (your turn again, or Play again), move focus back to End turn.
@@ -174,9 +224,9 @@ export function Battle({ initialState, cpuDelayMs = CPU_DELAY_MS, trapRevealMs =
       const { action, result } = move
       if (result.ok) {
         setState(result.state)
-        showFiredTrap(result.state)
-        if (action.type === 'respondToTrap') {
-          // Answering its own trap: show what fired (if anything) without naming an unused trap.
+        showFiredTrap(result.state, action)
+        if (action.type === 'respondToTrap' || action.type === 'respondToRevive') {
+          // Answering its own trap or revive: show what happened (if anything) without naming an unused trap.
           const lines = effectLines(result.state)
           if (lines.length > 0) setBattleLog(lines)
         } else {
@@ -192,8 +242,8 @@ export function Battle({ initialState, cpuDelayMs = CPU_DELAY_MS, trapRevealMs =
     return () => clearTimeout(timer)
   }, [state, cpuShouldAct, cpuDelayMs])
 
-  // Only the player's own options are highlighted; nothing is during the CPU's turn or a trap choice.
-  const legal = cpuTurn || pending ? [] : getLegalActions(state)
+  // Only the player's own options are highlighted; nothing is during the CPU's turn or any choice.
+  const legal = cpuTurn || pending || pendingRevive ? [] : getLegalActions(state)
   const playableUids = new Set(legal.flatMap((a) => (a.type === 'summon' ? [a.cardUid] : [])))
   const readyAttackers = new Set(legal.flatMap((a) => (a.type === 'attack' ? [a.attackerUid] : [])))
   const legalTargets = legal.flatMap((a) =>
@@ -211,6 +261,14 @@ export function Battle({ initialState, cpuDelayMs = CPU_DELAY_MS, trapRevealMs =
   for (const uid of evolveTargets.keys()) playableUids.add(uid)
   // Spells that can be cast right now (affordable, with something to target) and traps that can be set light up too.
   for (const a of legal) if (a.type === 'castSpell' || a.type === 'setTrap') playableUids.add(a.cardUid)
+  // Equipment: which creatures each equipment card in hand can go on.
+  const equipTargets = new Map<number, number[]>()
+  for (const a of legal) {
+    if (a.type === 'equip') equipTargets.set(a.cardUid, [...(equipTargets.get(a.cardUid) ?? []), a.targetUid])
+  }
+  for (const uid of equipTargets.keys()) playableUids.add(uid)
+  /** Creatures to glow orange: where the selected equipment can go. */
+  const equippableUids = new Set(equipCardUid !== null ? (equipTargets.get(equipCardUid) ?? []) : [])
   const evolveCosts = new Map<number, number>()
   const human = state.players[HUMAN]
   for (const [cardUid, [targetUid]] of evolveTargets) {
@@ -228,15 +286,36 @@ export function Battle({ initialState, cpuDelayMs = CPU_DELAY_MS, trapRevealMs =
     const result = applyAction(state, action)
     setAttackerUid(null)
     setEvolveCardUid(null)
+    setEquipCardUid(null)
     if (result.ok) {
       setState(result.state)
       setMessage(null)
-      showFiredTrap(result.state)
+      showFiredTrap(result.state, action)
       // Show the effects your move caused. A move without effects leaves the log as it was.
-      if (result.state.effectLog.length > 0) setBattleLog(effectLines(result.state))
+      const lines = [...(action.type === 'equip' ? [describeEquip(action)] : []), ...effectLines(result.state)]
+      if (lines.length > 0) setBattleLog(lines)
     } else {
       setMessage(result.error.message)
     }
+  }
+
+  /** "You equipped Flame Blade to Fire Drake", from the state before the move. */
+  function describeEquip(action: Extract<Action, { type: 'equip' }>): string {
+    const item = human.hand.find((c) => c.uid === action.cardUid)?.card.name ?? 'equipment'
+    const target = human.creatures.find((c) => c.uid === action.targetUid)?.card.name ?? 'a creature'
+    return `You equipped ${item} to ${target}`
+  }
+
+  /** You picked a creature in the graveyard viewer for your "choose" revive. */
+  function respondToRevive(cardUid: number) {
+    if (!youChooseRevive) return
+    const result = applyAction(state, { type: 'respondToRevive', cardUid })
+    if (!result.ok) {
+      setMessage(result.error.message)
+      return
+    }
+    setState(result.state)
+    setBattleLog(effectLines(result.state))
   }
 
   /** You answered the trap popup: fire that trap, or none. */
@@ -261,6 +340,7 @@ export function Battle({ initialState, cpuDelayMs = CPU_DELAY_MS, trapRevealMs =
    * A hand card was clicked.
    * - It's a spell: cast it.
    * - It's a trap: set it face down.
+   * - It's equipment: select it, then click one of your orange creatures to attach it.
    * - It can't evolve anything: summon it (the engine explains why if that isn't allowed).
    * - It can evolve exactly one creature and can't be summoned at full cost: evolve it.
    * - Otherwise the player has a choice: select the card and wait. Clicking a purple
@@ -279,6 +359,22 @@ export function Battle({ initialState, cpuDelayMs = CPU_DELAY_MS, trapRevealMs =
       run({ type: 'setTrap', cardUid })
       return
     }
+    if (type === 'equipment') {
+      const targets = equipTargets.get(cardUid) ?? []
+      if (targets.length === 0) {
+        // Let the engine explain (no creature, too expensive, or every creature is full).
+        const first = human.creatures[0]
+        if (first) run({ type: 'equip', cardUid, targetUid: first.uid })
+        else setMessage('You have no creature to equip.')
+        return
+      }
+      const selecting = equipCardUid !== cardUid
+      setEquipCardUid(selecting ? cardUid : null)
+      setEvolveCardUid(null)
+      setAttackerUid(null)
+      setMessage(selecting ? 'Choose a creature to equip.' : null)
+      return
+    }
     const targets = evolveTargets.get(cardUid) ?? []
     if (targets.length === 0) {
       run({ type: 'summon', cardUid })
@@ -287,6 +383,7 @@ export function Battle({ initialState, cpuDelayMs = CPU_DELAY_MS, trapRevealMs =
     } else {
       const selecting = evolveCardUid !== cardUid
       setEvolveCardUid(selecting ? cardUid : null)
+      setEquipCardUid(null)
       setAttackerUid(null)
       const prompt = summonableUids.has(cardUid)
         ? 'Choose a creature to evolve, or play it at full cost.'
@@ -303,6 +400,15 @@ export function Battle({ initialState, cpuDelayMs = CPU_DELAY_MS, trapRevealMs =
 
   function handleCreatureClick(owner: PlayerIndex, uid: number) {
     if (locked) return
+    if (owner === HUMAN && equipCardUid !== null) {
+      // Equipment is waiting: clicking one of the orange creatures attaches it; anything else cancels.
+      if (equippableUids.has(uid)) {
+        run({ type: 'equip', cardUid: equipCardUid, targetUid: uid })
+        return
+      }
+      setEquipCardUid(null)
+      setMessage(null)
+    }
     if (owner === HUMAN && evolveCardUid !== null) {
       // An evolve card is waiting: clicking one of its creatures evolves it; anything else cancels.
       if (evolvableUids.has(uid)) {
@@ -323,6 +429,7 @@ export function Battle({ initialState, cpuDelayMs = CPU_DELAY_MS, trapRevealMs =
   function highlightFor(owner: PlayerIndex, uid: number): CardHighlight {
     if (owner === HUMAN) {
       if (uid === attackerUid) return 'selected'
+      if (equippableUids.has(uid)) return 'equip'
       if (evolvableUids.has(uid)) return 'evolve'
       return readyAttackers.has(uid) ? 'ready' : 'none'
     }
@@ -345,6 +452,8 @@ export function Battle({ initialState, cpuDelayMs = CPU_DELAY_MS, trapRevealMs =
         onPlayerClick={isEnemy && attackerUid !== null ? () => attackTarget({ kind: 'player' }) : undefined}
         ownSide={index === HUMAN}
         revealedTrap={revealed?.owner === index ? revealed.card : null}
+        onGraveyardClick={isEnemy ? undefined : () => setGraveyardOpen(true)}
+        risingCard={rising?.owner === index ? rising.card : null}
       />
     )
   }
@@ -357,6 +466,9 @@ export function Battle({ initialState, cpuDelayMs = CPU_DELAY_MS, trapRevealMs =
     setMessage(null)
     setBattleLog([])
     setRevealed(null)
+    setRising(null)
+    setEquipCardUid(null)
+    setGraveyardOpen(false)
     clearSeedFromAddress()
   }
 
@@ -400,7 +512,7 @@ export function Battle({ initialState, cpuDelayMs = CPU_DELAY_MS, trapRevealMs =
           cards={state.players[HUMAN].hand}
           playableUids={playableUids}
           evolveCosts={evolveCosts}
-          selectedUid={evolveCardUid}
+          selectedUid={evolveCardUid ?? equipCardUid}
           onPlay={handleHandClick}
         />
       </div>
@@ -422,6 +534,17 @@ export function Battle({ initialState, cpuDelayMs = CPU_DELAY_MS, trapRevealMs =
       </button>
 
       {guideOpen && <HowToPlay onClose={closeGuide} />}
+
+      {graveyardOpen && <GraveyardViewer mode="view" cards={human.graveyard} onClose={closeGraveyard} />}
+
+      {youChooseRevive && !guideOpen && (
+        <GraveyardViewer
+          mode="choose"
+          source={pendingRevive.source}
+          cards={human.graveyard.filter((c) => pendingRevive.optionUids.includes(c.uid))}
+          onPick={respondToRevive}
+        />
+      )}
 
       {youChooseTrap && !guideOpen && (
         <TrapChoice

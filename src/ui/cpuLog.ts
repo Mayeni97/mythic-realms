@@ -38,6 +38,16 @@ export function describeCpuMove(before: MatchState, action: Action): string {
     case 'respondToTrap':
       // Battle shows the fired trap's own log lines instead.
       return action.trapUid === null ? 'CPU did not use a trap' : 'CPU used a trap'
+    case 'equip': {
+      const item = cpu.hand.find((c) => c.uid === action.cardUid)?.card.name ?? 'equipment'
+      const target = cpu.creatures.find((c) => c.uid === action.targetUid)?.card.name ?? 'a creature'
+      return `CPU equipped ${item} to ${target}`
+    }
+    case 'respondToRevive': {
+      // Battle shows the revive's own log line ("CPU revived ...") instead.
+      const name = cpu.graveyard.find((c) => c.uid === action.cardUid)?.card.name ?? 'a creature'
+      return `CPU revived ${name}`
+    }
     case 'endTurn':
       return 'CPU ended its turn'
   }

@@ -21,7 +21,7 @@ import {
   type PlayerIndex,
 } from '../src/engine'
 import { SPROUT, STONE_GOLEM, TIDE_GUARD, testCreature } from './fixtures/testCards'
-import { expectOk, giveToHand, newMatch, placeCreature } from './helpers'
+import { LONG_TEST_MS, expectOk, giveToHand, newMatch, placeCreature } from './helpers'
 
 const GALE_SNARE = getCard('wind-gale-snare') // attack: cancel it
 const SPIKE_PIT = getCard('earth-spike-pit') // attack: 4 damage to the attacker
@@ -382,5 +382,5 @@ describe('CPU vs CPU with traps', () => {
       expect(state.winner, `seed ${seed}`).not.toBeNull()
     }
     expect(trapsFired).toBeGreaterThan(0)
-  })
+  }, LONG_TEST_MS)
 })

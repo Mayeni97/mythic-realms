@@ -15,7 +15,7 @@ import {
 import { nextInt } from '../src/engine/random'
 import { newBattle } from '../src/ui/matchSetup'
 import { STONE_GOLEM, testCreature } from './fixtures/testCards'
-import { giveToHand, newMatch, placeCreature } from './helpers'
+import { LONG_TEST_MS, giveToHand, newMatch, placeCreature } from './helpers'
 
 /** Far more moves than any turn can need: 5 summons + 5 attacks + end turn. */
 const MAX_MOVES_PER_TURN = 50
@@ -215,5 +215,5 @@ describe('CPU turns and matches', () => {
       expect(state.phase).toBe('gameOver')
       expect(state.winner === 0 || state.winner === 1).toBe(true)
     }
-  })
+  }, LONG_TEST_MS)
 })

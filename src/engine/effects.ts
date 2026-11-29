@@ -6,12 +6,19 @@
 // deeper. A chain that would go deeper than MAX_EFFECT_DEPTH stops safely: the
 // creature still dies, but its onDeath effects are skipped and the log says so.
 //
+// Equipment effects fire with their creature: its startOfTurn and onDeath, with
+// "self" meaning that creature. Revive brings a creature card back from the
+// owner's graveyard: "top" happens at once, "choose" leaves a pendingRevive
+// that is answered once the rest of the action has resolved.
+//
 // These helpers change a *draft* state that the caller has already copied.
 
 import { nextInt } from './random'
+import { maxDefenseOf, maxHpOf } from './stats'
 import { drawCard, opponentOf } from './turn'
 import type {
   Card,
+  CardInstance,
   CardEffect,
   CreatureOnBoard,
   EffectLogTarget,
@@ -69,19 +76,111 @@ function hasTrigger(card: Card, trigger: EffectTrigger): boolean {
   return card.effects.some((e) => e.trigger === trigger)
 }
 
-/** Every creature at 0 HP goes to the graveyard, in board order. Returns their onDeath triggers. */
+/**
+ * The cards whose effects fire for a creature's trigger: the creature itself,
+ * then each of its equipment in the order attached. Each uses the creature's uid,
+ * so "self" means the creature.
+ */
+function triggersFor(creature: CreatureOnBoard, trigger: EffectTrigger, owner: PlayerIndex, depth: number): PendingTrigger[] {
+  const cards = [creature.card, ...creature.equipment.map((e) => e.card)]
+  return cards.filter((card) => hasTrigger(card, trigger)).map((card) => ({ trigger, card, owner, uid: creature.uid, depth }))
+}
+
+/** Every creature at 0 HP goes to the graveyard (with its equipment), in board order. Returns their onDeath triggers. */
 function collectDeaths(draft: MatchState, depth: number): PendingTrigger[] {
   const deaths: PendingTrigger[] = []
   for (const owner of [0, 1] as const) {
     const player = draft.players[owner]
     for (const creature of player.creatures.filter((c) => c.currentHp <= 0)) {
       moveToGraveyard(player, creature)
-      if (hasTrigger(creature.card, 'onDeath')) {
-        deaths.push({ trigger: 'onDeath', card: creature.card, owner, uid: creature.uid, depth })
-      }
+      deaths.push(...triggersFor(creature, 'onDeath', owner, depth))
     }
   }
   return deaths
+}
+
+// ---------- Revive ----------
+
+/** The creature cards in a player's graveyard that a revive may bring back, oldest first. */
+export function reviveOptions(player: PlayerState, maxCost: number | null): CardInstance[] {
+  return player.graveyard.filter((c) => c.card.type === 'creature' && (maxCost === null || c.card.cost <= maxCost))
+}
+
+/** A revive can be used when there is a creature to bring back and an empty board slot. */
+export function canRevive(state: MatchState, owner: PlayerIndex, maxCost: number | null): boolean {
+  const player = state.players[owner]
+  return player.creatures.length < state.settings.maxCreatures && reviveOptions(player, maxCost).length > 0
+}
+
+/**
+ * Bring one creature card back from the graveyard: full HP and defense, no
+ * equipment, and it counts as new (no attacking this turn without Charge).
+ * Its onSummon effects do not fire, and it does not set off enemy summon traps.
+ */
+export function reviveCreature(draft: MatchState, owner: PlayerIndex, graveyardUid: number): CreatureOnBoard | null {
+  const player = draft.players[owner]
+  const index = player.graveyard.findIndex((c) => c.uid === graveyardUid)
+  if (index === -1 || player.creatures.length >= draft.settings.maxCreatures) return null
+  const [instance] = player.graveyard.splice(index, 1)
+  const creature: CreatureOnBoard = {
+    ...instance,
+    currentHp: instance.card.hp ?? 0,
+    currentDefense: instance.card.defense ?? 0,
+    summonedThisTurn: true,
+    exhausted: false,
+    hasAttackedThisTurn: false,
+    equipment: [],
+  }
+  player.creatures.push(creature)
+  return creature
+}
+
+/** Log a revive the same way as any other effect, naming the creature that came back. */
+function logRevive(draft: MatchState, source: string, owner: PlayerIndex, name: string): void {
+  draft.effectLog.push({
+    kind: 'effect',
+    source,
+    owner,
+    action: 'revive',
+    target: { kind: 'creature', owner, name },
+    amount: 1,
+  })
+}
+
+/** Run one revive effect: "top" brings the most recent creature back now; "choose" waits for a pick. */
+function applyRevive(draft: MatchState, effect: CardEffect, pending: PendingTrigger): void {
+  const maxCost = effect.maxCost ?? null
+  if (!canRevive(draft, pending.owner, maxCost)) return
+  if (effect.pick === 'choose') {
+    // The options are worked out once the whole action has resolved (finishReviveChoice).
+    draft.pendingRevive = { chooser: pending.owner, source: pending.card.name, optionUids: [], maxCost }
+    return
+  }
+  const top = reviveOptions(draft.players[pending.owner], maxCost).at(-1)!
+  const creature = reviveCreature(draft, pending.owner, top.uid)
+  if (creature) logRevive(draft, pending.card.name, pending.owner, creature.card.name)
+}
+
+/**
+ * Call once an action has fully resolved. If a "choose" revive is waiting, list
+ * what may be picked now; if nothing can come back any more, drop the choice.
+ */
+export function finishReviveChoice(draft: MatchState): void {
+  const pending = draft.pendingRevive
+  if (!pending) return
+  if (draft.phase === 'gameOver' || !canRevive(draft, pending.chooser, pending.maxCost)) {
+    draft.pendingRevive = null
+    return
+  }
+  pending.optionUids = reviveOptions(draft.players[pending.chooser], pending.maxCost).map((c) => c.uid)
+}
+
+/** Answer a "choose" revive with one of its options. */
+export function answerReviveChoice(draft: MatchState, graveyardUid: number): void {
+  const pending = draft.pendingRevive!
+  draft.pendingRevive = null
+  const creature = reviveCreature(draft, pending.chooser, graveyardUid)
+  if (creature) logRevive(draft, pending.source, pending.chooser, creature.card.name)
 }
 
 // ---------- Targets ----------
@@ -148,6 +247,8 @@ function applyToTarget(draft: MatchState, effect: CardEffect, target: ResolvedTa
       case 'restoreDefense':
       case 'cancelAttack':
         return 0 // only creatures have defense or attack (the card validator rejects this)
+      case 'revive':
+        return 0 // handled by applyRevive before targets are applied
     }
   }
 
@@ -160,12 +261,13 @@ function applyToTarget(draft: MatchState, effect: CardEffect, target: ResolvedTa
       return dealt
     }
     case 'heal': {
-      const healed = Math.max(0, Math.min(amount, (creature.card.hp ?? 0) - creature.currentHp))
+      // Never above max HP, which includes equipment bonuses.
+      const healed = Math.max(0, Math.min(amount, maxHpOf(creature) - creature.currentHp))
       creature.currentHp += healed
       return healed
     }
     case 'restoreDefense': {
-      const restored = Math.max(0, Math.min(amount, (creature.card.defense ?? 0) - creature.currentDefense))
+      const restored = Math.max(0, Math.min(amount, maxDefenseOf(creature) - creature.currentDefense))
       creature.currentDefense += restored
       return restored
     }
@@ -174,6 +276,8 @@ function applyToTarget(draft: MatchState, effect: CardEffect, target: ResolvedTa
     case 'cancelAttack':
       // Nothing changes here: the logged entry tells actions.ts to stop the attack.
       return 1
+    case 'revive':
+      return 0 // revive targets the owner player (the card validator rejects this)
   }
 }
 
@@ -189,6 +293,10 @@ function logTarget(target: ResolvedTarget): EffectLogTarget {
 function fire(draft: MatchState, pending: PendingTrigger): PendingTrigger[] {
   const caused: PendingTrigger[] = []
   for (const effect of pending.card.effects.filter((e) => e.trigger === pending.trigger)) {
+    if (effect.action === 'revive') {
+      applyRevive(draft, effect, pending)
+      continue
+    }
     for (const target of resolveTargets(draft, effect, pending)) {
       const amount = applyToTarget(draft, effect, target)
       draft.effectLog.push({
@@ -239,7 +347,11 @@ export function fireTrigger(
 ): void {
   const start = uids.flatMap((uid): PendingTrigger[] => {
     const creature = findOnBoard(draft, owner, uid)
-    return creature && hasTrigger(creature.card, trigger) ? [{ trigger, card: creature.card, owner, uid, depth: 1 }] : []
+    if (!creature) return []
+    // At the start of a turn, the creature's equipment fires with it; onSummon is the creature's own.
+    return trigger === 'startOfTurn'
+      ? triggersFor(creature, trigger, owner, 1)
+      : triggersFor({ ...creature, equipment: [] }, trigger, owner, 1)
   })
   resolve(draft, start)
 }
@@ -256,6 +368,8 @@ export function castSpellEffects(draft: MatchState, owner: PlayerIndex, spell: {
 
 /** Does this effect have anything to hit right now? Players are always there; creatures may not be. */
 function effectHasTarget(state: MatchState, effect: CardEffect, owner: PlayerIndex): boolean {
+  // A revive needs a creature in the graveyard and an empty board slot.
+  if (effect.action === 'revive') return canRevive(state, owner, effect.maxCost ?? null)
   switch (effect.target) {
     case 'enemyPlayer':
     case 'ownerPlayer':
@@ -271,9 +385,16 @@ function effectHasTarget(state: MatchState, effect: CardEffect, owner: PlayerInd
   }
 }
 
-/** A spell can be cast when at least one of its effects has something to hit. */
+/**
+ * A spell can be cast when at least one of its effects has something to hit.
+ * A revive is stricter: a spell that revives can only be cast when the revive
+ * can actually happen (a creature to bring back and an empty board slot).
+ */
 export function spellHasTarget(state: MatchState, card: Card, owner: PlayerIndex): boolean {
-  return card.effects.some((effect) => effect.trigger === 'onCast' && effectHasTarget(state, effect, owner))
+  const effects = card.effects.filter((effect) => effect.trigger === 'onCast')
+  const revives = effects.filter((effect) => effect.action === 'revive')
+  if (revives.some((effect) => !effectHasTarget(state, effect, owner))) return false
+  return effects.some((effect) => effectHasTarget(state, effect, owner))
 }
 
 // ---------- Traps ----------

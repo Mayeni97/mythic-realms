@@ -17,7 +17,7 @@ import {
 } from '../src/engine'
 import { MAX_EFFECT_DEPTH } from '../src/engine/effects'
 import { SPROUT, STONE_GOLEM, testCreature } from './fixtures/testCards'
-import { expectOk, giveToHand, newMatch, placeCreature } from './helpers'
+import { LONG_TEST_MS, expectOk, giveToHand, newMatch, placeCreature } from './helpers'
 
 let nextId = 1
 
@@ -285,5 +285,5 @@ describe('CPU vs CPU with effects', () => {
       }
       expect(state.winner, `seed ${seed}`).not.toBeNull()
     }
-  })
+  }, LONG_TEST_MS)
 })

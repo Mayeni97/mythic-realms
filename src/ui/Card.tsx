@@ -3,7 +3,7 @@
 
 import { STARTER_CARDS, type Card as CardData, type Element } from '../engine'
 import { clickableProps } from './clickable'
-import { describeEffect } from './effectText'
+import { describeBonuses, describeEffect } from './effectText'
 
 /** Placeholder art icon for each element, until approved art exists. */
 const ELEMENT_ICONS: Record<Element, string> = {
@@ -17,9 +17,10 @@ const ELEMENT_ICONS: Record<Element, string> = {
 
 /**
  * How the card is highlighted. 'ready' = can act, 'selected' = chosen attacker or
- * evolve card, 'target' = can be attacked, 'evolve' = a creature that can be evolved.
+ * evolve card, 'target' = can be attacked, 'evolve' = a creature that can be evolved,
+ * 'equip' = a creature the selected equipment can go on.
  */
-export type CardHighlight = 'none' | 'ready' | 'selected' | 'target' | 'evolve'
+export type CardHighlight = 'none' | 'ready' | 'selected' | 'target' | 'evolve' | 'equip'
 
 export interface CardProps {
   card: CardData
@@ -27,6 +28,10 @@ export interface CardProps {
   hp?: number
   /** Current defense on the board. Leave out to show the card's printed defense. */
   defense?: number
+  /** Attack on the board, including equipment bonuses. Leave out to show the printed attack. */
+  attack?: number
+  /** Names of the equipment attached to this creature, shown as small tags. */
+  equipment?: string[]
   dimmed?: boolean
   highlight?: CardHighlight
   /** Discounted cost to evolve a creature on the board. Shown instead of the full cost when set. */
@@ -38,21 +43,37 @@ function nameOf(cardId: string): string {
   return STARTER_CARDS.find((c) => c.id === cardId)?.name ?? cardId
 }
 
-export function Card({ card, hp, defense, dimmed = false, highlight = 'none', evolveCost, onClick }: CardProps) {
+export function Card({
+  card,
+  hp,
+  defense,
+  attack,
+  equipment = [],
+  dimmed = false,
+  highlight = 'none',
+  evolveCost,
+  onClick,
+}: CardProps) {
   // Only creatures have a body with stats; spells and traps show none.
   const isCreature = card.type === 'creature'
   // "creature · Drake", or just "Spell" / "Trap" for cards without a body.
   const typeLine = isCreature ? `${card.type} · ${card.family}` : `${card.type[0].toUpperCase()}${card.type.slice(1)}`
   const currentHp = hp ?? card.hp ?? 0
   const currentDefense = defense ?? card.defense ?? 0
+  const currentAttack = attack ?? card.attack ?? 0
+  // Equipment effects act for the creature they are attached to, so they read differently.
+  const onEquipment = card.type === 'equipment'
+  const bonuses = onEquipment ? describeBonuses(card) : ''
+  const effectLines = card.effects.map((effect) => describeEffect(effect, onEquipment))
   // Only a shield that existed and has been used up counts as broken.
   const defenseBroken = (card.defense ?? 0) > 0 && currentDefense <= 0
 
   /** The full ability text, for the hover tooltip when the card is too small to show it all. */
   const abilityText = [
     card.keywords.length > 0 ? `${card.keywords.join(', ')}.` : '',
+    bonuses,
     card.effectText,
-    ...card.effects.map(describeEffect),
+    ...effectLines,
   ]
     .filter(Boolean)
     .join(' ')
@@ -96,8 +117,8 @@ export function Card({ card, hp, defense, dimmed = false, highlight = 'none', ev
           <span className="stat stat-hp" aria-label="HP">
             ❤️ {currentHp}
           </span>
-          <span className="stat stat-atk" aria-label="ATK">
-            ⚔️ {card.attack ?? 0}
+          <span className={`stat stat-atk${currentAttack > (card.attack ?? 0) ? ' boosted' : ''}`} aria-label="ATK">
+            ⚔️ {currentAttack}
           </span>
           <span
             className={`stat stat-def${defenseBroken ? ' cracked' : ''}`}
@@ -118,14 +139,24 @@ export function Card({ card, hp, defense, dimmed = false, highlight = 'none', ev
           </span>
         )}
         {card.evolvesFrom && <span className="evolution-tag">Evolves from {nameOf(card.evolvesFrom)}</span>}
+        {equipment.length > 0 && (
+          <span className="equipment-tags" aria-label="Equipment">
+            {equipment.map((name, i) => (
+              <span key={i} className="equipment-tag">
+                {name}
+              </span>
+            ))}
+          </span>
+        )}
       </div>
 
       <p className="card-text" title={abilityText || undefined}>
         {card.keywords.length > 0 && <strong>{card.keywords.join(', ')}. </strong>}
+        {bonuses && <strong className="effect-line">{bonuses}</strong>}
         {card.effectText}
-        {card.effects.map((effect, i) => (
+        {effectLines.map((line, i) => (
           <span key={i} className="effect-line">
-            {describeEffect(effect)}
+            {line}
           </span>
         ))}
       </p>

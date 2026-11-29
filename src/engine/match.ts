@@ -66,6 +66,7 @@ export function createMatch(
     settings,
     effectLog: [],
     pendingTrap: null,
+    pendingRevive: null,
   }
   startTurn(state)
   return state

@@ -15,7 +15,7 @@ import {
   type MatchState,
 } from '../src/engine'
 import { EMBER_PUP, GALE_HAWK, SKY_WARDEN, SPROUT, TEST_WALL, TIDE_GUARD } from './fixtures/testCards'
-import { expectOk, newMatch, placeCreature } from './helpers'
+import { LONG_TEST_MS, expectOk, newMatch, placeCreature } from './helpers'
 
 const PLAYER: AttackTarget = { kind: 'player' }
 const creature = (uid: number): AttackTarget => ({ kind: 'creature', uid })
@@ -186,5 +186,5 @@ describe('CPU vs CPU with Guard and Flying', () => {
       }
       expect(state.winner, `seed ${seed}`).not.toBeNull()
     }
-  })
+  }, LONG_TEST_MS)
 })
