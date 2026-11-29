@@ -51,8 +51,15 @@ function fail(err: EngineError): ActionResult {
   return { ok: false, error: err }
 }
 
-function success(state: MatchState): ActionResult {
-  return { ok: true, state }
+/**
+ * Every successful action ends here. A "choose" revive set during the action
+ * gets its options now, once everything else has resolved; if nothing can come
+ * back, the choice is dropped. So the match never waits on a choice with
+ * nothing to pick, whatever cards it was built with.
+ */
+function success(draft: MatchState): ActionResult {
+  finishReviveChoice(draft)
+  return { ok: true, state: draft }
 }
 
 /** Copy the state for an action to change. The effect log only holds this action's effects. */
@@ -363,8 +370,7 @@ export function castSpell(state: MatchState, cardUid: number): ActionResult {
   spendMana(player, instance.card.cost)
   castSpellEffects(draft, owner, instance)
   player.graveyard.push(instance)
-  // A "choose" revive waits for the caster's pick once everything else has resolved.
-  finishReviveChoice(draft)
+  // A "choose" revive gets its options in success(), once everything else has resolved.
   return success(draft)
 }
 

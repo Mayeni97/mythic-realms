@@ -181,6 +181,30 @@ describe('choose revive', () => {
   })
 })
 
+describe('a choose revive outside a spell', () => {
+  it('still offers real options, so a match built with unvalidated cards never gets stuck', () => {
+    // The validator only allows "choose" on spells, but createMatch accepts any card
+    // objects. A hand-built creature that choose-revives on its own death must still
+    // leave a choice that can be answered.
+    const martyr = testCreature({
+      id: 'test-martyr', name: 'Test Martyr', cost: 2, element: 'Light', hp: 1, attack: 1, defense: 0,
+      effects: [{ trigger: 'onDeath', action: 'revive', target: 'ownerPlayer', amount: 1, pick: 'choose' }],
+    })
+    const state = setup()
+    const attacker = placeCreature(state, 0, STONE_GOLEM)
+    const victim = placeCreature(state, 1, martyr)
+    const [buried] = bury(state, 1, SPROUT)
+
+    const after = play(state, { type: 'attack', attackerUid: attacker, target: { kind: 'creature', uid: victim } })
+
+    expect(after.pendingRevive).toMatchObject({ chooser: 1, optionUids: [buried, victim] })
+    expect(getLegalActions(after)).toEqual([pick(buried), pick(victim)])
+    const answer = chooseAction(after)?.action
+    expect(answer?.type).toBe('respondToRevive')
+    expect(play(after, answer!).pendingRevive).toBeNull()
+  })
+})
+
 describe('revive that cannot be used', () => {
   it('cannot be cast with no creature in the graveyard', () => {
     const state = setup()
