@@ -1,4 +1,4 @@
-// Player actions: summonCreature, attack, endTurn.
+// Player actions: summonCreature, evolveCreature, attack, endTurn.
 // Each validates the move, then returns a NEW state (the input is never changed).
 
 import { applyDamage } from './damage'
@@ -7,6 +7,7 @@ import type {
   Action,
   ActionResult,
   AttackTarget,
+  Card,
   CreatureOnBoard,
   EngineError,
   ErrorCode,
@@ -80,6 +81,75 @@ export function summonCreature(state: MatchState, cardUid: number): ActionResult
     hasAttackedThisTurn: false,
     equipment: [],
   })
+  return success(draft)
+}
+
+// ---------- Evolve ----------
+
+/**
+ * What evolving costs: only the difference between the evolved card and its
+ * earlier form (spec section 7). Never below 0.
+ */
+export function evolveCost(evolved: Card, earlier: Card): number {
+  return Math.max(0, evolved.cost - earlier.cost)
+}
+
+export function validateEvolve(state: MatchState, cardUid: number, targetUid: number): EngineError | null {
+  const over = gameOverError(state)
+  if (over) return over
+
+  const player = state.players[state.activePlayer]
+  const instance = player.hand.find((c) => c.uid === cardUid)
+  if (!instance) return error('CARD_NOT_IN_HAND', `Card ${cardUid} is not in your hand.`)
+
+  const { card } = instance
+  if (card.type !== 'creature') return error('NOT_A_CREATURE', `${card.name} is not a creature.`)
+  if (card.evolvesFrom === '') return error('NOT_AN_EVOLUTION', `${card.name} does not evolve from anything.`)
+
+  const target = findCreature(player, targetUid)
+  if (!target) return error('TARGET_NOT_FOUND', `You have no creature ${targetUid}.`)
+  if (target.card.id !== card.evolvesFrom) {
+    return error('WRONG_EARLIER_FORM', `${card.name} cannot evolve from ${target.card.name}.`)
+  }
+
+  const cost = evolveCost(card, target.card)
+  if (availableMana(player) < cost) {
+    return error(
+      'NOT_ENOUGH_MANA',
+      `Evolving into ${card.name} costs ${cost} mana but you have ${availableMana(player)}.`,
+    )
+  }
+  return null
+}
+
+/**
+ * Evolve a creature: the evolved card takes the same board slot, the earlier
+ * form's card goes to the graveyard, and the new creature starts at full HP
+ * and defense. It counts as new, so it can't attack this turn unless it has Charge.
+ */
+export function evolveCreature(state: MatchState, cardUid: number, targetUid: number): ActionResult {
+  const err = validateEvolve(state, cardUid, targetUid)
+  if (err) return fail(err)
+
+  const draft = structuredClone(state)
+  const player = draft.players[draft.activePlayer]
+  const handIndex = player.hand.findIndex((c) => c.uid === cardUid)
+  const [instance] = player.hand.splice(handIndex, 1)
+  const slot = player.creatures.findIndex((c) => c.uid === targetUid)
+  const earlier = player.creatures[slot]
+
+  spendMana(player, evolveCost(instance.card, earlier.card))
+  player.creatures[slot] = {
+    ...instance,
+    currentHp: instance.card.hp ?? 0,
+    currentDefense: instance.card.defense ?? 0,
+    summonedThisTurn: true,
+    exhausted: false,
+    hasAttackedThisTurn: false,
+    // Spec section 7: equipment stays attached through evolution.
+    equipment: earlier.equipment,
+  }
+  player.graveyard.push({ uid: earlier.uid, card: earlier.card })
   return success(draft)
 }
 
@@ -180,6 +250,8 @@ export function applyAction(state: MatchState, action: Action): ActionResult {
   switch (action.type) {
     case 'summon':
       return summonCreature(state, action.cardUid)
+    case 'evolve':
+      return evolveCreature(state, action.cardUid, action.targetUid)
     case 'attack':
       return attack(state, action.attackerUid, action.target)
     case 'endTurn':

@@ -14,8 +14,11 @@ const ELEMENT_ICONS: Record<Element, string> = {
   Shadow: '🌑',
 }
 
-/** How the card is highlighted. 'ready' = can act, 'selected' = chosen attacker, 'target' = can be attacked. */
-export type CardHighlight = 'none' | 'ready' | 'selected' | 'target'
+/**
+ * How the card is highlighted. 'ready' = can act, 'selected' = chosen attacker or
+ * evolve card, 'target' = can be attacked, 'evolve' = a creature that can be evolved.
+ */
+export type CardHighlight = 'none' | 'ready' | 'selected' | 'target' | 'evolve'
 
 export interface CardProps {
   card: CardData
@@ -25,6 +28,8 @@ export interface CardProps {
   defense?: number
   dimmed?: boolean
   highlight?: CardHighlight
+  /** Discounted cost to evolve a creature on the board. Shown instead of the full cost when set. */
+  evolveCost?: number
   onClick?: () => void
 }
 
@@ -32,7 +37,7 @@ function nameOf(cardId: string): string {
   return STARTER_CARDS.find((c) => c.id === cardId)?.name ?? cardId
 }
 
-export function Card({ card, hp, defense, dimmed = false, highlight = 'none', onClick }: CardProps) {
+export function Card({ card, hp, defense, dimmed = false, highlight = 'none', evolveCost, onClick }: CardProps) {
   const currentHp = hp ?? card.hp ?? 0
   const currentDefense = defense ?? card.defense ?? 0
   // Only a shield that existed and has been used up counts as broken.
@@ -54,9 +59,19 @@ export function Card({ card, hp, defense, dimmed = false, highlight = 'none', on
     >
       <header className="card-top">
         <span className="card-name">{card.name}</span>
-        <span className="card-cost" aria-label="Mana cost">
-          {card.cost}
-        </span>
+        {evolveCost === undefined ? (
+          <span className="card-cost" aria-label="Mana cost">
+            {card.cost}
+          </span>
+        ) : (
+          <span
+            className="card-cost discounted"
+            aria-label={`Evolve cost ${evolveCost}, full cost ${card.cost}`}
+            title={`Evolve for ${evolveCost} (full cost ${card.cost})`}
+          >
+            {evolveCost}
+          </span>
+        )}
       </header>
 
       <div className="card-stats">

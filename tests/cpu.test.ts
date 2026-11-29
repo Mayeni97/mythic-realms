@@ -77,6 +77,31 @@ describe('CPU choices', () => {
     expect(choose(state).action).toEqual({ type: 'summon', cardUid: drakeUid })
   })
 
+  it('evolves a creature when it can afford it, before summoning', () => {
+    const state = newMatch()
+    state.players[0].hand = []
+    state.players[0].mana = 3
+    const young = placeCreature(state, 0, getCard('fire-young-fire-drake'))
+    giveToHand(state, 0, getCard('fire-young-fire-drake')) // cost 2: could be summoned instead
+    const drake = giveToHand(state, 0, getCard('fire-fire-drake')) // evolve costs 2
+
+    expect(choose(state).action).toEqual({ type: 'evolve', cardUid: drake, targetUid: young })
+    const { result } = play(state)
+    expect(result.ok && result.state.players[0].creatures[0].card.id).toBe('fire-fire-drake')
+  })
+
+  it('summons instead when it cannot afford to evolve', () => {
+    const state = newMatch()
+    state.players[0].hand = []
+    state.players[0].mana = 1
+    state.players[0].manaReserve = 0
+    placeCreature(state, 0, getCard('fire-young-fire-drake'))
+    giveToHand(state, 0, getCard('fire-fire-drake')) // evolve costs 2: too much
+    const imp = giveToHand(state, 0, getCard('fire-ember-imp')) // cost 1
+
+    expect(choose(state).action).toEqual({ type: 'summon', cardUid: imp })
+  })
+
   it('attacks the enemy player when no enemy creature dies in one hit', () => {
     const state = newMatch()
     state.players[0].hand = []

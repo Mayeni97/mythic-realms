@@ -1,28 +1,35 @@
 // The active player's hand along the bottom of the screen.
 // Cards the engine says can't be played right now are dimmed. Clicking one still
 // asks the engine, so its reason (for example "not enough mana") is shown.
+// An evolved card that can evolve a creature on the board shows its discounted cost.
 
 import type { CardInstance } from '../engine'
 import { Card } from './Card'
 
 export interface HandProps {
   cards: CardInstance[]
-  /** Uids of cards the engine lists as legal to summon. */
+  /** Uids of cards the engine lists as legal to summon or evolve. */
   playableUids: ReadonlySet<number>
+  /** Discounted evolve cost for each card uid that can evolve a creature on the board. */
+  evolveCosts: ReadonlyMap<number, number>
+  /** The evolve card waiting for the player to pick which creature to evolve, if any. */
+  selectedUid: number | null
   onPlay: (uid: number) => void
 }
 
-export function Hand({ cards, playableUids, onPlay }: HandProps) {
+export function Hand({ cards, playableUids, evolveCosts, selectedUid, onPlay }: HandProps) {
   return (
     <section className="hand" aria-label="Hand">
       {cards.map((instance) => {
         const playable = playableUids.has(instance.uid)
+        const highlight = instance.uid === selectedUid ? 'selected' : playable ? 'ready' : 'none'
         return (
           <Card
             key={instance.uid}
             card={instance.card}
             dimmed={!playable}
-            highlight={playable ? 'ready' : 'none'}
+            highlight={highlight}
+            evolveCost={evolveCosts.get(instance.uid)}
             onClick={() => onPlay(instance.uid)}
           />
         )

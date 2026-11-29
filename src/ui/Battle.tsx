@@ -6,6 +6,7 @@
 import { useEffect, useRef, useState } from 'react'
 import {
   applyAction,
+  evolveCost,
   getLegalActions,
   playCpuAction,
   type Action,
@@ -66,6 +67,8 @@ export interface BattleProps {
 export function Battle({ initialState, cpuDelayMs = CPU_DELAY_MS }: BattleProps) {
   const [state, setState] = useState<MatchState>(() => initialState ?? firstMatch())
   const [attackerUid, setAttackerUid] = useState<number | null>(null)
+  /** An evolve card that could evolve more than one creature, waiting for the player to pick one. */
+  const [evolveCardUid, setEvolveCardUid] = useState<number | null>(null)
   const [message, setMessage] = useState<string | null>(null)
   const [cpuLog, setCpuLog] = useState<string>('')
   const endTurnRef = useRef<HTMLButtonElement>(null)
@@ -112,10 +115,29 @@ export function Battle({ initialState, cpuDelayMs = CPU_DELAY_MS }: BattleProps)
   )
   const isLegalTarget = (target: AttackTarget) => legalTargets.some((t) => sameTarget(t, target))
 
+  // Evolve: which creatures each hand card can evolve, and what that costs.
+  const evolveTargets = new Map<number, number[]>()
+  for (const a of legal) {
+    if (a.type === 'evolve') evolveTargets.set(a.cardUid, [...(evolveTargets.get(a.cardUid) ?? []), a.targetUid])
+  }
+  for (const uid of evolveTargets.keys()) playableUids.add(uid)
+  const evolveCosts = new Map<number, number>()
+  const human = state.players[HUMAN]
+  for (const [cardUid, [targetUid]] of evolveTargets) {
+    const card = human.hand.find((c) => c.uid === cardUid)!.card
+    const earlier = human.creatures.find((c) => c.uid === targetUid)!.card
+    evolveCosts.set(cardUid, evolveCost(card, earlier))
+  }
+  /** Creatures to glow purple: the selected card's options, or every creature some hand card can evolve. */
+  const evolvableUids = new Set(
+    evolveCardUid !== null ? (evolveTargets.get(evolveCardUid) ?? []) : [...evolveTargets.values()].flat(),
+  )
+
   function run(action: Action) {
     if (locked) return // the CPU is playing, or the match is over
     const result = applyAction(state, action)
     setAttackerUid(null)
+    setEvolveCardUid(null)
     if (result.ok) {
       setState(result.state)
       setMessage(null)
@@ -128,8 +150,36 @@ export function Battle({ initialState, cpuDelayMs = CPU_DELAY_MS }: BattleProps)
     if (attackerUid !== null) run({ type: 'attack', attackerUid, target })
   }
 
+  /**
+   * A hand card was clicked. If it can evolve exactly one creature, evolve it.
+   * If it can evolve several, select it and wait for the player to click one.
+   * Otherwise summon it (the engine explains why if that isn't allowed).
+   */
+  function handleHandClick(cardUid: number) {
+    if (locked) return
+    const targets = evolveTargets.get(cardUid) ?? []
+    if (targets.length === 1) {
+      run({ type: 'evolve', cardUid, targetUid: targets[0] })
+    } else if (targets.length > 1) {
+      const selecting = evolveCardUid !== cardUid
+      setEvolveCardUid(selecting ? cardUid : null)
+      setAttackerUid(null)
+      setMessage(selecting ? 'Choose a creature to evolve.' : null)
+    } else {
+      run({ type: 'summon', cardUid })
+    }
+  }
+
   function handleCreatureClick(owner: PlayerIndex, uid: number) {
     if (locked) return
+    if (owner === HUMAN && evolveCardUid !== null) {
+      // An evolve card is waiting: clicking one of its creatures evolves it; anything else cancels.
+      if (evolvableUids.has(uid)) {
+        run({ type: 'evolve', cardUid: evolveCardUid, targetUid: uid })
+        return
+      }
+      setEvolveCardUid(null)
+    }
     if (owner === HUMAN) {
       // Select (or unselect) an attacker. The engine checks it when the attack is made.
       setAttackerUid(attackerUid === uid ? null : uid)
@@ -142,6 +192,7 @@ export function Battle({ initialState, cpuDelayMs = CPU_DELAY_MS }: BattleProps)
   function highlightFor(owner: PlayerIndex, uid: number): CardHighlight {
     if (owner === HUMAN) {
       if (uid === attackerUid) return 'selected'
+      if (evolvableUids.has(uid)) return 'evolve'
       return readyAttackers.has(uid) ? 'ready' : 'none'
     }
     return isLegalTarget({ kind: 'creature', uid }) ? 'target' : 'none'
@@ -169,6 +220,7 @@ export function Battle({ initialState, cpuDelayMs = CPU_DELAY_MS }: BattleProps)
     // Start the new match first, so Play again works even if the address can't be changed.
     setState(newBattle(randomSeed()))
     setAttackerUid(null)
+    setEvolveCardUid(null)
     setMessage(null)
     setCpuLog('')
     clearSeedFromAddress()
@@ -203,7 +255,9 @@ export function Battle({ initialState, cpuDelayMs = CPU_DELAY_MS }: BattleProps)
         <Hand
           cards={state.players[HUMAN].hand}
           playableUids={playableUids}
-          onPlay={(uid) => run({ type: 'summon', cardUid: uid })}
+          evolveCosts={evolveCosts}
+          selectedUid={evolveCardUid}
+          onPlay={handleHandClick}
         />
       </div>
 

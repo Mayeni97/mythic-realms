@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // Component tests for the battle screen: End turn, engine errors, keyboard play and the CPU turn.
 
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { STARTER_CARDS, getCard } from '../../src/engine'
 import { Battle } from '../../src/ui/Battle'
@@ -211,5 +211,77 @@ describe('Battle seed', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(screen.getByLabelText('Match seed').textContent).toBe('Seed 888')
     expect(window.location.search).toBe('?seed=12345')
+  })
+})
+
+describe('Battle evolve', () => {
+  const young = getCard('fire-young-fire-drake') // cost 2
+  const drake = getCard('fire-fire-drake') // cost 4
+
+  /** The player's own creature cards on the board, left to right. */
+  function boardCreatures(container: HTMLElement): HTMLElement[] {
+    return Array.from(container.querySelectorAll<HTMLElement>('.side-bottom .creature-slot .card'))
+  }
+
+  /** A turn 1 match where the player has 2 mana and a Fire Drake in hand. */
+  function setup(youngCount: number) {
+    const state = newBattle()
+    state.players[0].mana = 2
+    state.players[0].manaReserve = 0
+    for (let i = 0; i < youngCount; i++) placeCreature(state, 0, young)
+    state.players[0].hand.push({ uid: 9999, card: drake })
+    return state
+  }
+
+  function drakeInHand(): HTMLElement {
+    return within(screen.getByLabelText('Hand')).getAllByLabelText(drake.name).at(-1)!
+  }
+
+  it('shows the discounted cost and highlights the creature it would evolve', () => {
+    const { container } = render(<Battle initialState={setup(1)} />)
+
+    expect(within(drakeInHand()).getByLabelText('Evolve cost 2, full cost 4').textContent).toBe('2')
+    expect(boardCreatures(container)[0].className).toContain('highlight-evolve')
+  })
+
+  it('evolves with one click when only one creature can be evolved', () => {
+    const { container } = render(<Battle initialState={setup(1)} />)
+    fireEvent.click(drakeInHand())
+
+    expect(boardCreatures(container).map((el) => el.getAttribute('aria-label'))).toEqual([drake.name])
+    expect(screen.getByLabelText('Graveyard: 1')).toBeTruthy()
+    expect(screen.getByLabelText('Player stats').textContent).toContain('Mana 0')
+  })
+
+  it('asks which creature to evolve when more than one could be', () => {
+    const { container } = render(<Battle initialState={setup(2)} />)
+    fireEvent.click(drakeInHand())
+
+    expect(screen.getByRole('status').textContent).toBe('Choose a creature to evolve.')
+    expect(drakeInHand().className).toContain('highlight-selected')
+    expect(boardCreatures(container).every((el) => el.className.includes('highlight-evolve'))).toBe(true)
+
+    fireEvent.click(boardCreatures(container)[1])
+
+    expect(boardCreatures(container).map((el) => el.getAttribute('aria-label'))).toEqual([young.name, drake.name])
+  })
+
+  it('logs when the CPU evolves a creature', async () => {
+    const state = newBattle()
+    state.players[0].hand = []
+    state.activePlayer = 1
+    state.players[1].hand = [{ uid: 9999, card: drake }]
+    state.players[1].mana = 2
+    placeCreature(state, 1, young)
+
+    // Fake timers let the test run exactly one CPU move, before the CPU goes on to attack or end its turn.
+    vi.useFakeTimers()
+    try {
+      render(<Battle initialState={state} cpuDelayMs={100} />)
+      await act(() => vi.advanceTimersByTimeAsync(100))
+      expect(screen.getByLabelText('CPU log').textContent).toBe('CPU evolved Young Fire Drake into Fire Drake')
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

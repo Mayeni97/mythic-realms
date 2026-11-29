@@ -190,6 +190,9 @@
 .card.highlight-selected {
   box-shadow: 0 0 0 3px #ffd24a;
 }
+.card.highlight-evolve {
+  box-shadow: 0 0 0 3px #b77cff;
+}
 .highlight-target {
   box-shadow: 0 0 0 3px #ff5a5a;
   cursor: pointer;
@@ -220,6 +223,11 @@
   place-items: center;
   background: #2f5fd9;
   color: #fff;
+}
+/* Evolve price: purple, to match the glow on the creature it would evolve. */
+.card-cost.discounted {
+  background: #8a4fe0;
+  box-shadow: 0 0 0 2px #b77cff;
 }
 
 .card-stats {

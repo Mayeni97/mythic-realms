@@ -16,6 +16,11 @@ export function describeCpuMove(before: MatchState, action: Action): string {
       const name = cpu.hand.find((c) => c.uid === action.cardUid)?.card.name ?? 'a creature'
       return `CPU summoned ${name}`
     }
+    case 'evolve': {
+      const into = cpu.hand.find((c) => c.uid === action.cardUid)?.card.name ?? 'a creature'
+      const from = cpu.creatures.find((c) => c.uid === action.targetUid)?.card.name ?? 'a creature'
+      return `CPU evolved ${from} into ${into}`
+    }
     case 'attack': {
       const attacker = cpu.creatures.find((c) => c.uid === action.attackerUid)?.card.name ?? 'creature'
       const { target } = action

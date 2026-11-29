@@ -132,6 +132,8 @@ export type AttackTarget =
 
 export type Action =
   | { type: 'summon'; cardUid: number }
+  /** Turn the creature `targetUid` on your board into the evolved card `cardUid` from your hand. */
+  | { type: 'evolve'; cardUid: number; targetUid: number }
   | { type: 'attack'; attackerUid: number; target: AttackTarget }
   | { type: 'endTurn' }
 
@@ -141,6 +143,8 @@ export type ErrorCode =
   | 'NOT_A_CREATURE'
   | 'NOT_ENOUGH_MANA'
   | 'BOARD_FULL'
+  | 'NOT_AN_EVOLUTION'
+  | 'WRONG_EARLIER_FORM'
   | 'ATTACKER_NOT_FOUND'
   | 'SUMMONING_SICKNESS'
   | 'EXHAUSTED'
