@@ -36,7 +36,7 @@ const ART_STATUSES: readonly ArtStatus[] = ['placeholder', 'approved']
 /** Milestone C allows only these keywords. More are unlocked in later milestones. */
 const ALLOWED_KEYWORDS: readonly Keyword[] = ['Charge', 'Flying', 'Guard']
 
-const TRIGGERS: readonly EffectTrigger[] = ['onSummon', 'onDeath', 'startOfTurn']
+const TRIGGERS: readonly EffectTrigger[] = ['onSummon', 'onDeath', 'startOfTurn', 'onCast']
 const ACTIONS: readonly EffectAction[] = ['dealDamage', 'heal', 'drawCards', 'restoreDefense']
 const TARGETS: readonly EffectTarget[] = [
   'self',
@@ -62,7 +62,20 @@ export function effectCost(effect: CardEffect): number {
   return cost
 }
 
-/** Total power of a creature: HP + attack + defense + the cost of its effects. */
+/** Spells leave no body on the board, so they get this much extra budget. */
+export const SPELL_BUDGET_BONUS = 1
+
+/** The highest power a card may have, or undefined if no budget is defined for its cost. */
+export function budgetFor(card: Pick<Card, 'type' | 'cost'>): number | undefined {
+  const budget = POWER_BUDGETS[card.cost]
+  if (budget === undefined) return undefined
+  return card.type === 'spell' ? budget + SPELL_BUDGET_BONUS : budget
+}
+
+/**
+ * Total power of a card: HP + attack + defense + the cost of its effects.
+ * Spells have no stats, so their power is their effect cost only.
+ */
 export function powerOf(card: Card): number {
   const stats = (card.hp ?? 0) + (card.attack ?? 0) + (card.defense ?? 0)
   return stats + card.effects.reduce((sum, effect) => sum + effectCost(effect), 0)
@@ -145,28 +158,45 @@ function checkCard(raw: RawCard): string[] {
     problems.push('"fusionOf" must hold exactly two card ids, or be empty')
   }
 
-  // Creatures need stats, and those stats must fit the power budget for their cost.
+  const allEffects: unknown[] = Array.isArray(raw.effects) ? raw.effects : []
+  // Only real objects can be asked for their trigger or target. Anything else
+  // was already reported by checkEffect as "must be an object".
+  const effects = allEffects.filter((e): e is RawCard => typeof e === 'object' && e !== null)
+  // Effect costs count toward power, so the budget can only be checked once the effects are valid.
+  const effectsOk = Array.isArray(raw.effects) && raw.effects.every((e) => checkEffect(e).length === 0)
+  let statsOk = true
+
   if (raw.type === 'creature') {
-    const statsOk = ['hp', 'attack', 'defense'].every((field) => isWholeNumber(raw[field]))
-    // Effect costs count toward power, so the budget can only be checked once the effects are valid.
-    const effectsOk = Array.isArray(raw.effects) && raw.effects.every((e) => checkEffect(e).length === 0)
-    if (!statsOk) {
-      problems.push('creatures need whole number "hp", "attack" and "defense"')
-    } else if (isWholeNumber(raw.cost) && effectsOk) {
-      const budget = POWER_BUDGETS[raw.cost]
-      const power = powerOf(raw as unknown as Card)
-      if (budget === undefined) {
-        problems.push(`no power budget is defined for cost ${raw.cost}`)
-      } else if (power > budget) {
-        problems.push(`power ${power} is over the budget of ${budget} for cost ${raw.cost}`)
-      }
+    // Creatures need stats. onCast belongs to spells only.
+    statsOk = ['hp', 'attack', 'defense'].every((field) => isWholeNumber(raw[field]))
+    if (!statsOk) problems.push('creatures need whole number "hp", "attack" and "defense"')
+    if (effects.some((e) => e.trigger === 'onCast')) problems.push('only spells can use the "onCast" trigger')
+  } else if (raw.type === 'spell') {
+    // Spells have no body: no stats, at least one effect, all onCast, and nothing aimed at "self".
+    for (const field of ['hp', 'attack', 'defense']) {
+      if (raw[field] !== undefined) problems.push(`spells have no "${field}"`)
     }
+    if (allEffects.length === 0) problems.push('spells need at least one effect')
+    if (effects.some((e) => e.trigger !== 'onCast')) problems.push('spell effects must use the "onCast" trigger')
+    if (effects.some((e) => e.target === 'self')) problems.push('spells cannot target "self", since they leave no body')
   } else {
     // Other card types may leave stats out, but any stat that is present must be valid.
     for (const field of ['hp', 'attack', 'defense']) {
       if (raw[field] !== undefined && !isWholeNumber(raw[field])) {
         problems.push(`"${field}" must be a whole number of 0 or more, or left out`)
       }
+    }
+  }
+
+  // Creatures and spells must fit the power budget for their cost (spells get a bonus point).
+  if ((raw.type === 'creature' || raw.type === 'spell') && statsOk && effectsOk && isWholeNumber(raw.cost)) {
+    const card = raw as unknown as Card
+    const budget = budgetFor(card)
+    const power = powerOf(card)
+    if (budget === undefined) {
+      problems.push(`no power budget is defined for cost ${raw.cost}`)
+    } else if (power > budget) {
+      problems.push(`power ${power} is over the budget of ${budget} for cost ${raw.cost}`)
     }
   }
 

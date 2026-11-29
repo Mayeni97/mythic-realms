@@ -68,4 +68,15 @@ describe('Card', () => {
 
     expect(screen.getByText('When summoned: deal 1 damage to a random enemy creature.')).toBeTruthy()
   })
+
+  it('shows a spell with no stats bar, its effects, and Spell on the type line', () => {
+    const fireball = getCard('fire-fireball')
+    const { container } = render(<Card card={fireball} />)
+
+    expect(container.querySelector('.card-stats')).toBeNull()
+    expect(screen.queryByLabelText('HP')).toBeNull()
+    expect(container.querySelector('.card-type')!.textContent).toBe('Spell')
+    expect(screen.getByText('Deal 4 damage to a random enemy creature.')).toBeTruthy()
+    expect(screen.getByText('Deal 2 damage to the enemy player.')).toBeTruthy()
+  })
 })

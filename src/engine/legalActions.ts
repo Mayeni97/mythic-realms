@@ -1,4 +1,4 @@
-import { validateAttack, validateEvolve, validateSummon } from './actions'
+import { validateAttack, validateCastSpell, validateEvolve, validateSummon } from './actions'
 import { opponentOf } from './turn'
 import type { Action, AttackTarget, MatchState } from './types'
 
@@ -18,6 +18,13 @@ function evolveActions(state: MatchState): Action[] {
   )
 }
 
+/** One castSpell action for each spell in hand that can be paid for and has something to target. */
+function spellActions(state: MatchState): Action[] {
+  return state.players[state.activePlayer].hand
+    .filter((c) => c.card.type === 'spell' && validateCastSpell(state, c.uid) === null)
+    .map((c) => ({ type: 'castSpell', cardUid: c.uid }))
+}
+
 function attackTargets(state: MatchState): AttackTarget[] {
   const enemies = state.players[opponentOf(state.activePlayer)].creatures
   return [{ kind: 'player' }, ...enemies.map((c): AttackTarget => ({ kind: 'creature', uid: c.uid }))]
@@ -35,5 +42,11 @@ function attackActions(state: MatchState): Action[] {
 /** Every legal move for the active player. Empty once the match is over. */
 export function getLegalActions(state: MatchState): Action[] {
   if (state.phase === 'gameOver') return []
-  return [...evolveActions(state), ...summonActions(state), ...attackActions(state), { type: 'endTurn' }]
+  return [
+    ...evolveActions(state),
+    ...summonActions(state),
+    ...spellActions(state),
+    ...attackActions(state),
+    { type: 'endTurn' },
+  ]
 }

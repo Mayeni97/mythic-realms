@@ -150,6 +150,8 @@ export function Battle({ initialState, cpuDelayMs = CPU_DELAY_MS }: BattleProps)
   /** Cards that can be summoned at full cost right now, before evolve cards are added below. */
   const summonableUids = new Set(playableUids)
   for (const uid of evolveTargets.keys()) playableUids.add(uid)
+  // Spells that can be cast right now (affordable, with something to target) light up too.
+  for (const a of legal) if (a.type === 'castSpell') playableUids.add(a.cardUid)
   const evolveCosts = new Map<number, number>()
   const human = state.players[HUMAN]
   for (const [cardUid, [targetUid]] of evolveTargets) {
@@ -183,6 +185,7 @@ export function Battle({ initialState, cpuDelayMs = CPU_DELAY_MS }: BattleProps)
 
   /**
    * A hand card was clicked.
+   * - It's a spell: cast it.
    * - It can't evolve anything: summon it (the engine explains why if that isn't allowed).
    * - It can evolve exactly one creature and can't be summoned at full cost: evolve it.
    * - Otherwise the player has a choice: select the card and wait. Clicking a purple
@@ -191,6 +194,11 @@ export function Battle({ initialState, cpuDelayMs = CPU_DELAY_MS }: BattleProps)
    */
   function handleHandClick(cardUid: number) {
     if (locked) return
+    // A spell is cast straight away; the engine explains if it can't be (cost or no target).
+    if (human.hand.find((c) => c.uid === cardUid)?.card.type === 'spell') {
+      run({ type: 'castSpell', cardUid })
+      return
+    }
     const targets = evolveTargets.get(cardUid) ?? []
     if (targets.length === 0) {
       run({ type: 'summon', cardUid })

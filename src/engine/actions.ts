@@ -1,10 +1,11 @@
-// Player actions: summonCreature, evolveCreature, attack, endTurn.
+// Player actions: summonCreature, evolveCreature, attack, castSpell, endTurn.
 // Each validates the move, then returns a NEW state (the input is never changed).
 // Card effects fire from here: onSummon after summoning or evolving, onDeath
-// when an attack destroys a creature, startOfTurn when the next turn begins.
+// when an attack destroys a creature, onCast when a spell is cast, and
+// startOfTurn when the next turn begins.
 
 import { applyDamage } from './damage'
-import { damagePlayer, fireTrigger, resolveDeaths } from './effects'
+import { castSpellEffects, damagePlayer, fireTrigger, resolveDeaths, spellHasTarget } from './effects'
 import { availableMana, opponentOf, passTurn, spendMana } from './turn'
 import type {
   Action,
@@ -253,6 +254,47 @@ export function attack(state: MatchState, attackerUid: number, target: AttackTar
   return success(draft)
 }
 
+// ---------- Cast a spell ----------
+
+export function validateCastSpell(state: MatchState, cardUid: number): EngineError | null {
+  const over = gameOverError(state)
+  if (over) return over
+
+  const player = state.players[state.activePlayer]
+  const instance = player.hand.find((c) => c.uid === cardUid)
+  if (!instance) return error('CARD_NOT_IN_HAND', `Card ${cardUid} is not in your hand.`)
+
+  const { card } = instance
+  if (card.type !== 'spell') return error('NOT_A_SPELL', `${card.name} is not a spell.`)
+  if (availableMana(player) < card.cost) {
+    return error('NOT_ENOUGH_MANA', `${card.name} costs ${card.cost} mana but you have ${availableMana(player)}.`)
+  }
+  if (!spellHasTarget(state, card, state.activePlayer)) {
+    return error('NO_VALID_TARGET', `${card.name} has nothing to target right now.`)
+  }
+  return null
+}
+
+/**
+ * Cast a spell: pay its cost, take it out of the hand, resolve its effects in
+ * order, then put it in its owner's graveyard. Spells never take a board slot.
+ */
+export function castSpell(state: MatchState, cardUid: number): ActionResult {
+  const err = validateCastSpell(state, cardUid)
+  if (err) return fail(err)
+
+  const draft = startDraft(state)
+  const owner = draft.activePlayer
+  const player = draft.players[owner]
+  const handIndex = player.hand.findIndex((c) => c.uid === cardUid)
+  const [instance] = player.hand.splice(handIndex, 1)
+
+  spendMana(player, instance.card.cost)
+  castSpellEffects(draft, owner, instance)
+  player.graveyard.push(instance)
+  return success(draft)
+}
+
 // ---------- End turn ----------
 
 export function endTurn(state: MatchState): ActionResult {
@@ -278,6 +320,8 @@ export function applyAction(state: MatchState, action: Action): ActionResult {
       return evolveCreature(state, action.cardUid, action.targetUid)
     case 'attack':
       return attack(state, action.attackerUid, action.target)
+    case 'castSpell':
+      return castSpell(state, action.cardUid)
     case 'endTurn':
       return endTurn(state)
   }

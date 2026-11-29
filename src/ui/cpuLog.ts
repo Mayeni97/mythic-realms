@@ -28,6 +28,10 @@ export function describeCpuMove(before: MatchState, action: Action): string {
       const victim = opponent.creatures.find((c) => c.uid === target.uid)?.card.name ?? 'creature'
       return `CPU's ${attacker} attacked your ${victim}`
     }
+    case 'castSpell': {
+      const name = cpu.hand.find((c) => c.uid === action.cardUid)?.card.name ?? 'a spell'
+      return `CPU cast ${name}`
+    }
     case 'endTurn':
       return 'CPU ended its turn'
   }

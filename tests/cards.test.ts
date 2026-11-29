@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
   POWER_BUDGETS,
+  SPELL_BUDGET_BONUS,
   STARTER_CARDS,
+  budgetFor,
   createMatch,
   effectCost,
   getCard,
@@ -15,9 +17,15 @@ import {
 const MAX_COPIES = 3
 
 const REQUIRED_FIELDS = [
-  'id', 'name', 'type', 'cost', 'element', 'rarity', 'family', 'hp', 'attack', 'defense',
+  'id', 'name', 'type', 'cost', 'element', 'rarity', 'family',
   'keywords', 'effectText', 'effects', 'evolvesFrom', 'fusionOf', 'artPrompt', 'artStatus', 'artFile',
 ]
+/** Creatures also need stats. Spells have none. */
+const CREATURE_FIELDS = ['hp', 'attack', 'defense']
+
+const CREATURES = STARTER_CARDS.filter((c) => c.type === 'creature')
+const SPELLS = STARTER_CARDS.filter((c) => c.type === 'spell')
+const ELEMENTS = ['Fire', 'Water', 'Earth', 'Wind', 'Light', 'Shadow']
 
 /** Build a deck by taking up to MAX_COPIES of each card in order until it is full. */
 function buildDeck(cards: readonly Card[], size = 40): Card[] {
@@ -33,26 +41,46 @@ function goodCard(overrides: Record<string, unknown> = {}): Record<string, unkno
   return { ...structuredClone(STARTER_CARDS[0]), ...overrides }
 }
 
+/** A valid cost 1 spell to start from. */
+function goodSpell(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  const spell = structuredClone(SPELLS.find((c) => c.cost === 1)!) as unknown as Record<string, unknown>
+  return { ...spell, ...overrides }
+}
+
 describe('starter card set', () => {
-  it('has 30 cards, all creatures', () => {
-    expect(STARTER_CARDS).toHaveLength(30)
-    expect(STARTER_CARDS.every((c) => c.type === 'creature')).toBe(true)
+  it('has 36 cards: 30 creatures and 6 spells', () => {
+    expect(STARTER_CARDS).toHaveLength(36)
+    expect(CREATURES).toHaveLength(30)
+    expect(SPELLS).toHaveLength(6)
   })
 
-  it('gives every card all required fields', () => {
+  it('gives every card all required fields, and creatures their stats', () => {
     for (const card of STARTER_CARDS) {
       for (const field of REQUIRED_FIELDS) expect(card, `${card.id} is missing ${field}`).toHaveProperty(field)
+    }
+    for (const card of CREATURES) {
+      for (const field of CREATURE_FIELDS) expect(card, `${card.id} is missing ${field}`).toHaveProperty(field)
     }
   })
 
   it('keeps every card within its power budget', () => {
     for (const card of STARTER_CARDS) {
-      expect(powerOf(card), card.id).toBeLessThanOrEqual(POWER_BUDGETS[card.cost])
+      expect(powerOf(card), card.id).toBeLessThanOrEqual(budgetFor(card)!)
     }
   })
 
-  it('gives 8 cards effects, covering every element', () => {
-    const withEffects = STARTER_CARDS.filter((c) => c.effects.length > 0)
+  it('has one spell per element, costing 1 to 4, with only onCast effects', () => {
+    expect(new Set(SPELLS.map((c) => c.element)).size).toBe(6)
+    for (const spell of SPELLS) {
+      expect(spell.cost, spell.id).toBeGreaterThanOrEqual(1)
+      expect(spell.cost, spell.id).toBeLessThanOrEqual(4)
+      expect(spell.effects.length, spell.id).toBeGreaterThan(0)
+      expect(spell.effects.every((e) => e.trigger === 'onCast'), spell.id).toBe(true)
+    }
+  })
+
+  it('gives 8 creatures effects, covering every element', () => {
+    const withEffects = CREATURES.filter((c) => c.effects.length > 0)
     expect(withEffects).toHaveLength(8)
     expect(new Set(withEffects.map((c) => c.element)).size).toBe(6)
   })
@@ -69,9 +97,9 @@ describe('starter card set', () => {
     }
   })
 
-  it('has five cards and one evolution line per element', () => {
-    for (const element of ['Fire', 'Water', 'Earth', 'Wind', 'Light', 'Shadow']) {
-      const cards = STARTER_CARDS.filter((c) => c.element === element)
+  it('has five creatures and one evolution line per element', () => {
+    for (const element of ELEMENTS) {
+      const cards = CREATURES.filter((c) => c.element === element)
       expect(cards, element).toHaveLength(5)
       const evolved = cards.filter((c) => c.evolvesFrom !== '')
       expect(evolved, element).toHaveLength(1)
@@ -79,8 +107,8 @@ describe('starter card set', () => {
     }
   })
 
-  it('uses costs 1 to 6, no Legendary or Mythic, and only Charge, Flying or Guard', () => {
-    const costs = new Set(STARTER_CARDS.map((c) => c.cost))
+  it('uses creature costs 1 to 6, no Legendary or Mythic, and only Charge, Flying or Guard', () => {
+    const costs = new Set(CREATURES.map((c) => c.cost))
     expect([...costs].sort()).toEqual([1, 2, 3, 4, 5, 6])
     expect(STARTER_CARDS.some((c) => c.rarity === 'Legendary' || c.rarity === 'Mythic')).toBe(false)
     expect(STARTER_CARDS.flatMap((c) => c.keywords).every((k) => ['Charge', 'Flying', 'Guard'].includes(k))).toBe(true)
@@ -176,12 +204,45 @@ describe('validateCards', () => {
     expect(() => validateCards([goodCard({ keywords: ['Regenerate'] })])).toThrow('is not allowed')
   })
 
+  it('accepts a spell up to its budget plus one, and rejects it above that', () => {
+    // A cost 1 spell: table budget 4, plus 1 for leaving no body = 5.
+    expect(budgetFor({ type: 'spell', cost: 1 })).toBe(POWER_BUDGETS[1] + SPELL_BUDGET_BONUS)
+    const dealing = (amount: number) => goodSpell({ effects: [{ trigger: 'onCast', action: 'dealDamage', target: 'enemyPlayer', amount }] })
+    expect(() => validateCards([dealing(5)])).not.toThrow()
+    expect(() => validateCards([dealing(6)])).toThrow('power 6 is over the budget of 5 for cost 1')
+  })
+
+  it('uses the same doubling rules for spells', () => {
+    // 3 damage to all enemy creatures costs 6, over the cost 1 spell budget of 5.
+    const effects = [{ trigger: 'onCast', action: 'dealDamage', target: 'allEnemyCreatures', amount: 3 }]
+    expect(() => validateCards([goodSpell({ effects })])).toThrow('power 6 is over the budget of 5')
+  })
+
+  it('rejects spells that break the spell rules', () => {
+    const cast = { trigger: 'onCast', action: 'dealDamage', target: 'enemyPlayer', amount: 1 }
+    expect(() => validateCards([goodSpell({ hp: 2 })])).toThrow('spells have no "hp"')
+    expect(() => validateCards([goodSpell({ effects: [] })])).toThrow('spells need at least one effect')
+    expect(() => validateCards([goodSpell({ effects: [{ ...cast, trigger: 'onSummon' }] })])).toThrow(
+      'spell effects must use the "onCast" trigger',
+    )
+    expect(() => validateCards([goodSpell({ effects: [{ ...cast, target: 'self', action: 'heal' }] })])).toThrow(
+      'spells cannot target "self"',
+    )
+    expect(() => validateCards([goodCard({ effects: [cast] })])).toThrow('only spells can use the "onCast" trigger')
+  })
+
+  it('reports an effect that is not an object instead of crashing', () => {
+    for (const card of [goodSpell({ effects: [null] }), goodCard({ effects: [null] })]) {
+      expect(() => validateCards([card])).toThrow('Invalid card data (1 problems):\n- Card ' + String(card.id) + ': effect #1: must be an object')
+    }
+  })
+
   it('rejects a bad stat on a card that is not a creature', () => {
-    expect(() => validateCards([goodCard({ type: 'spell', hp: 'bad' })])).toThrow('"hp" must be a whole number')
+    expect(() => validateCards([goodCard({ type: 'trap', hp: 'bad' })])).toThrow('"hp" must be a whole number')
   })
 
   it('accepts a card that is not a creature with its stats left out', () => {
-    const card = goodCard({ type: 'spell' })
+    const card = goodCard({ type: 'trap' })
     delete card.hp
     delete card.attack
     delete card.defense

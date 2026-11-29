@@ -686,5 +686,179 @@
     "artPrompt": "A many eyed creature emerging from a swirling black void, tendrils of darkness around it, fantasy card art",
     "artStatus": "placeholder",
     "artFile": ""
+  },
+  {
+    "id": "wind-tailwind",
+    "name": "Tailwind",
+    "type": "spell",
+    "cost": 1,
+    "element": "Wind",
+    "rarity": "Common",
+    "family": "Spell",
+    "keywords": [],
+    "effectText": "",
+    "effects": [
+      {
+        "trigger": "onCast",
+        "action": "drawCards",
+        "target": "ownerPlayer",
+        "amount": 2
+      }
+    ],
+    "evolvesFrom": "",
+    "fusionOf": [],
+    "artPrompt": "A swirl of green wind lifting scrolls and feathers into the sky, fantasy card art",
+    "artStatus": "placeholder",
+    "artFile": ""
+  },
+  {
+    "id": "fire-fireball",
+    "name": "Fireball",
+    "type": "spell",
+    "cost": 2,
+    "element": "Fire",
+    "rarity": "Common",
+    "family": "Spell",
+    "keywords": [],
+    "effectText": "",
+    "effects": [
+      {
+        "trigger": "onCast",
+        "action": "dealDamage",
+        "target": "randomEnemyCreature",
+        "amount": 4
+      },
+      {
+        "trigger": "onCast",
+        "action": "dealDamage",
+        "target": "enemyPlayer",
+        "amount": 2
+      }
+    ],
+    "evolvesFrom": "",
+    "fusionOf": [],
+    "artPrompt": "A roaring ball of fire hurtling across a dark battlefield, fantasy card art",
+    "artStatus": "placeholder",
+    "artFile": ""
+  },
+  {
+    "id": "water-tidal-mend",
+    "name": "Tidal Mend",
+    "type": "spell",
+    "cost": 2,
+    "element": "Water",
+    "rarity": "Common",
+    "family": "Spell",
+    "keywords": [],
+    "effectText": "",
+    "effects": [
+      {
+        "trigger": "onCast",
+        "action": "heal",
+        "target": "allFriendlyCreatures",
+        "amount": 2
+      },
+      {
+        "trigger": "onCast",
+        "action": "restoreDefense",
+        "target": "allFriendlyCreatures",
+        "amount": 2
+      }
+    ],
+    "evolvesFrom": "",
+    "fusionOf": [],
+    "artPrompt": "A gentle glowing wave washing over wounded creatures and healing them, fantasy card art",
+    "artStatus": "placeholder",
+    "artFile": ""
+  },
+  {
+    "id": "earth-rockslide",
+    "name": "Rockslide",
+    "type": "spell",
+    "cost": 3,
+    "element": "Earth",
+    "rarity": "Common",
+    "family": "Spell",
+    "keywords": [],
+    "effectText": "",
+    "effects": [
+      {
+        "trigger": "onCast",
+        "action": "dealDamage",
+        "target": "allEnemyCreatures",
+        "amount": 3
+      }
+    ],
+    "evolvesFrom": "",
+    "fusionOf": [],
+    "artPrompt": "Huge boulders tumbling down a mountainside onto a battlefield, fantasy card art",
+    "artStatus": "placeholder",
+    "artFile": ""
+  },
+  {
+    "id": "light-holy-light",
+    "name": "Holy Light",
+    "type": "spell",
+    "cost": 3,
+    "element": "Light",
+    "rarity": "Common",
+    "family": "Spell",
+    "keywords": [],
+    "effectText": "",
+    "effects": [
+      {
+        "trigger": "onCast",
+        "action": "heal",
+        "target": "ownerPlayer",
+        "amount": 6
+      },
+      {
+        "trigger": "onCast",
+        "action": "heal",
+        "target": "allFriendlyCreatures",
+        "amount": 2
+      }
+    ],
+    "evolvesFrom": "",
+    "fusionOf": [],
+    "artPrompt": "A beam of golden light shining down from parting clouds, fantasy card art",
+    "artStatus": "placeholder",
+    "artFile": ""
+  },
+  {
+    "id": "shadow-soul-drain",
+    "name": "Soul Drain",
+    "type": "spell",
+    "cost": 4,
+    "element": "Shadow",
+    "rarity": "Common",
+    "family": "Spell",
+    "keywords": [],
+    "effectText": "",
+    "effects": [
+      {
+        "trigger": "onCast",
+        "action": "dealDamage",
+        "target": "randomEnemyCreature",
+        "amount": 6
+      },
+      {
+        "trigger": "onCast",
+        "action": "dealDamage",
+        "target": "enemyPlayer",
+        "amount": 4
+      },
+      {
+        "trigger": "onCast",
+        "action": "heal",
+        "target": "ownerPlayer",
+        "amount": 4
+      }
+    ],
+    "evolvesFrom": "",
+    "fusionOf": [],
+    "artPrompt": "Wisps of dark purple energy pulled from a victim into a shadowy hand, fantasy card art",
+    "artStatus": "placeholder",
+    "artFile": ""
   }
 ]
