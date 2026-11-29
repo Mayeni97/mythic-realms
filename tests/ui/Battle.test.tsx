@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
-// Component tests for the battle screen: End turn and engine error messages.
+// Component tests for the battle screen: End turn, engine errors, keyboard play and the CPU turn.
 
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import { STARTER_CARDS, getCard } from '../../src/engine'
 import { Battle } from '../../src/ui/Battle'
@@ -10,14 +10,19 @@ import { placeCreature } from '../helpers'
 
 afterEach(cleanup)
 
+/** The two locked parts of the board (CPU side + turn bar, and the player's side + hand). */
+function boardParts(container: HTMLElement): Element[] {
+  return Array.from(container.querySelectorAll('.board'))
+}
+
 describe('Battle', () => {
-  it('switches the active player when End turn is clicked', () => {
+  it('hands the turn to the CPU when End turn is clicked', () => {
     render(<Battle />)
-    expect(screen.getByLabelText('Active player').textContent).toBe("Player 1's turn")
+    expect(screen.getByLabelText('Active player').textContent).toBe("Player's turn")
 
     fireEvent.click(screen.getByRole('button', { name: 'End turn' }))
 
-    expect(screen.getByLabelText('Active player').textContent).toBe("Player 2's turn")
+    expect(screen.getByLabelText('Active player').textContent).toBe("CPU's turn")
     expect(screen.getByText('Turn 2')).toBeTruthy()
   })
 
@@ -42,13 +47,13 @@ describe('Battle', () => {
     const imp = getCard('fire-ember-imp') // costs 1, affordable on turn 1
     state.players[0].hand.push({ uid: 9999, card: imp })
     render(<Battle initialState={state} />)
-    const playerOneSide = screen.getByRole('region', { name: 'Player 1' })
-    const before = within(playerOneSide).queryAllByLabelText(imp.name).length
+    const playerSide = screen.getByRole('region', { name: 'Player' })
+    const before = within(playerSide).queryAllByLabelText(imp.name).length
 
     const handCopies = within(screen.getByLabelText('Hand')).getAllByLabelText(imp.name)
     fireEvent.keyDown(handCopies[handCopies.length - 1], { key: 'Enter' })
 
-    expect(within(playerOneSide).queryAllByLabelText(imp.name).length).toBe(before + 1)
+    expect(within(playerSide).queryAllByLabelText(imp.name).length).toBe(before + 1)
   })
 
   it('attacks the enemy player with the keyboard once an attacker is selected', () => {
@@ -57,10 +62,10 @@ describe('Battle', () => {
     placeCreature(state, 0, drake)
     render(<Battle initialState={state} />)
 
-    const enemyPanel = screen.getByLabelText('Player 2 stats')
+    const enemyPanel = screen.getByLabelText('CPU stats')
     expect(enemyPanel.hasAttribute('tabindex')).toBe(false) // not a target yet
 
-    const attacker = within(screen.getByRole('region', { name: 'Player 1' }))
+    const attacker = within(screen.getByRole('region', { name: 'Player' }))
       .getAllByRole('button', { name: drake.name })
       .find((el) => el.closest('.creature-slot'))!
     fireEvent.keyDown(attacker, { key: 'Enter' })
@@ -78,16 +83,55 @@ describe('Battle', () => {
     const { container } = render(<Battle initialState={state} />)
 
     fireEvent.click(container.querySelector('.creature-slot .card')!)
-    fireEvent.click(screen.getByLabelText('Player 2 stats'))
+    fireEvent.click(screen.getByLabelText('CPU stats'))
 
     const playAgain = screen.getByRole('button', { name: 'Play again' })
-    expect(screen.getByRole('dialog', { name: 'Player 1 wins!' }).getAttribute('aria-modal')).toBe('true')
+    expect(screen.getByRole('dialog', { name: 'Player wins!' }).getAttribute('aria-modal')).toBe('true')
     expect(document.activeElement).toBe(playAgain)
-    expect(container.querySelector('.board')!.hasAttribute('inert')).toBe(true)
+    expect(boardParts(container).every((part) => part.hasAttribute('inert'))).toBe(true)
 
     fireEvent.click(playAgain)
 
-    expect(container.querySelector('.board')!.hasAttribute('inert')).toBe(false)
+    expect(boardParts(container).some((part) => part.hasAttribute('inert'))).toBe(false)
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'End turn' }))
+  })
+
+  it('lets the CPU play its turn, logs its last move, then hands the turn back', async () => {
+    render(<Battle cpuDelayMs={0} />)
+    fireEvent.click(screen.getByRole('button', { name: 'End turn' }))
+
+    await waitFor(() => expect(screen.getByLabelText('Active player').textContent).toBe("Player's turn"))
+    expect(screen.getByText('Turn 3')).toBeTruthy()
+    expect(screen.getByLabelText('CPU log').textContent).toBe('CPU ended its turn')
+  })
+
+  it('ignores clicks during the CPU turn', () => {
+    const state = newBattle()
+    state.players[0].hand.push({ uid: 9999, card: getCard('fire-ember-imp') })
+    const { container } = render(<Battle initialState={state} cpuDelayMs={60_000} />)
+    fireEvent.click(screen.getByRole('button', { name: 'End turn' }))
+
+    expect(boardParts(container).every((part) => part.hasAttribute('inert'))).toBe(true)
+    expect(container.querySelectorAll('.hand .highlight-ready').length).toBe(0)
+
+    const handSize = container.querySelectorAll('.hand .card').length
+    fireEvent.click(container.querySelector('.hand .card')!)
+    fireEvent.click(screen.getByRole('button', { name: 'End turn' }))
+
+    expect(screen.getByLabelText('Active player').textContent).toBe("CPU's turn")
+    expect(screen.getByText('Turn 2')).toBeTruthy()
+    expect(container.querySelectorAll('.hand .card').length).toBe(handSize)
+  })
+
+  it('keeps the CPU log readable by screen readers while the board is locked', async () => {
+    const { container } = render(<Battle cpuDelayMs={0} />)
+    fireEvent.click(screen.getByRole('button', { name: 'End turn' }))
+
+    // Wait for the CPU's first move to be logged, while it is still the CPU's turn.
+    const log = screen.getByRole('log', { name: 'CPU log' })
+    await waitFor(() => expect(log.textContent).not.toBe(''))
+
+    expect(log.closest('[inert]')).toBeNull()
+    expect(boardParts(container)).toHaveLength(2)
   })
 })

@@ -1,0 +1,29 @@
+// Turns a CPU move into the one-line log shown on the battle screen,
+// for example "CPU summoned Cinder Wolf". Display text only, no rules.
+
+import type { Action, MatchState } from '../engine'
+
+/**
+ * Describe a CPU move. `before` is the state the move was made from, so a
+ * creature destroyed by the attack can still be named.
+ */
+export function describeCpuMove(before: MatchState, action: Action): string {
+  const cpu = before.players[before.activePlayer]
+  const opponent = before.players[before.activePlayer === 0 ? 1 : 0]
+
+  switch (action.type) {
+    case 'summon': {
+      const name = cpu.hand.find((c) => c.uid === action.cardUid)?.card.name ?? 'a creature'
+      return `CPU summoned ${name}`
+    }
+    case 'attack': {
+      const attacker = cpu.creatures.find((c) => c.uid === action.attackerUid)?.card.name ?? 'creature'
+      const { target } = action
+      if (target.kind === 'player') return `CPU's ${attacker} attacked you`
+      const victim = opponent.creatures.find((c) => c.uid === target.uid)?.card.name ?? 'creature'
+      return `CPU's ${attacker} attacked your ${victim}`
+    }
+    case 'endTurn':
+      return 'CPU ended its turn'
+  }
+}
