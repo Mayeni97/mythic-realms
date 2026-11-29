@@ -1,28 +1,37 @@
 # Mythic Realms Backlog
 
-Ideas to look at once the rudimentary product works (after E1 and E2). Not scheduled.
+Ideas to look at once the basic building blocks are done (after Milestone F). Not scheduled.
 
 ## Gameplay
-- [ ] Card effects system: triggers (on summon, on death, on attack, start of turn) and actions (deal damage, heal, draw, restore defense, revive, move a card). Effects count against the power budget. Needed before spells and traps.
 - [ ] Three stage evolution lines, for example Elder Fire Drake.
+- [ ] Card generator (later): suggests new cards within the power budget, the simulator scores them, and I approve the good ones before they are added.
+- Compact cards on the board: art plus HP, ATK and DEF only. Hovering or tapping a card fades in a large, see-through preview over the side of the board; it fades out when you move away.
 
 ## Screen and UI
+- [ ] Battle screen v2 (reference: an arena style layout, in our own style):
+- Compact cards on the board: art plus HP, ATK and DEF only. Hovering or tapping a card shows a large, readable preview on the side of the screen.
+- Player avatars centred at the top and bottom of the arena, with HP shown as a large number under each.
+- A large End Turn button in the bottom right.
+- A painted arena background by default. When a player has an environment, their half of the arena changes to match it (for example a volcano for a Fire environment); when both players have one, the arena splits between the two. Images come from the art pipeline.
+- Keep the hand along the bottom, and make playable cards glow.
+- [ ] Card design v2 (see "Card Design v2" in the mockups doc): top row with mana cost, name, then element icon on the right; big art box under it with the evolution tag at its bottom edge; type line and rarity gem under the art; text box with keywords and effects, then a divider and HP, ATK, DEF on one line at the bottom. Frame colour shows the card type (creature, spell, trap, equipment, environment), not the element. No level stars.
 - [ ] Choose which slot a creature goes in, instead of the first empty slot.
-- [x] On screen how to play instructions for new players.
-- [ ] A small avatar image for each player, next to their HP panel.
 - [ ] Match history panel: a scrollable list of every move and effect from both players, grouped by turn, newest at the bottom. Keep the full history in the match state instead of clearing the log each action.
-- [ ] Card design v2 (see "Card Design v2" in the mockups doc): top row with mana cost, name, then element icon on the right; big art box under it with the evolution tag at its bottom edge; type line and rarity gem under the art; text box with keywords and effects, then a divider and HP, ATK, DEF on one line at the bottom. Frame colour shows the card type (creature, spell, trap, equipment), not the element. No level stars.
-- [ ] Split board background: each half shows its owner's environment card as a background image (for example a volcano for a Fire environment). Neutral arena when no environment is in play. Images come from the art pipeline.
 - [ ] Your own set traps show face up on your side with a small "Set" tag, instead of face down with a Peek button. CPU traps stay as card backs.
-
-## Testing
-- [ ] Watch mode: CPU plays CPU on screen, for testing and balance checks.
-
-- [ ] Balance simulation: npm run simulate plays 1,000 seeded CPU vs CPU matches and reports first and second player win rates, game length, win rate per card, how often each effect fires, and any match hitting a 100 turn limit. Run once the basic building blocks are done.
-
-## Done
-- [x] New random seed for every match, with the seed shown in a corner for replays.
 
 ## Visuals
 - [ ] 2D polish first: card slide, flip, glow and hit animations (CSS or Framer Motion).
 - [ ] Three.js showpiece moments later: 3D pack opening or evolution and fusion effects.
+
+## Testing
+- [ ] Simulator: npm run simulate plays 1,000 seeded CPU vs CPU matches, checks invariants after every action (never stuck, stats within limits, every match ends within 100 turns), saves the seed of any failure, and writes reports/balance.md with win rates, game length, win rate per card and how often effects and traps fire. Run after F2.
+- [ ] CI checks: GitHub Actions runs tests, lint and build on every pull request, with branch protection on main. The simulator runs 200 matches per pull request and 1,000 every night.
+- [ ] Watch mode: CPU plays CPU on screen, for testing and balance checks.
+
+## Deferred edge cases
+Issues that can't happen with the current cards (rule 7 in CLAUDE.md). Recheck when new cards are added.
+
+## Done
+- [x] New random seed for every match, with the seed shown in a corner for replays.
+- [x] On screen how to play instructions for new players.
+- [x] Card effects system (E3): triggers and actions, counted against the power budget.
