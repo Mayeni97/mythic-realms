@@ -3,6 +3,7 @@
 //   2. Attack with the next creature that can: hit an enemy creature this one
 //      blow would destroy, otherwise the enemy player.
 //   3. End the turn.
+// Once the match is over there is no legal move, so it returns null instead.
 // Ties are broken with the match's seeded random generator, so the same seed
 // always plays the same game.
 
@@ -76,9 +77,14 @@ function chooseAttack(state: MatchState, attacks: AttackAction[], rngState: numb
   return { action: item, rngState: next }
 }
 
-/** Choose the CPU's next move for the active player. Does not change the state. */
-export function chooseAction(state: MatchState): CpuChoice {
+/**
+ * Choose the CPU's next move for the active player. Does not change the state.
+ * Returns null when there is no legal move at all, which means the match is over.
+ */
+export function chooseAction(state: MatchState): CpuChoice | null {
   const legal = getLegalActions(state)
+  if (legal.length === 0) return null
+
   const summons = legal.filter((a): a is SummonAction => a.type === 'summon')
   if (summons.length > 0) return chooseSummon(state, summons, state.rngState)
 
@@ -90,10 +96,13 @@ export function chooseAction(state: MatchState): CpuChoice {
 
 /**
  * Choose a move, apply it, and store the advanced random state in the new state.
- * This is the one call the UI makes for each CPU step.
+ * This is the one call the UI makes for each CPU step. Returns null once the
+ * match is over, since there is nothing left to play.
  */
-export function playCpuAction(state: MatchState): CpuMove {
-  const { action, rngState } = chooseAction(state)
+export function playCpuAction(state: MatchState): CpuMove | null {
+  const choice = chooseAction(state)
+  if (!choice) return null
+  const { action, rngState } = choice
   const result = applyAction(state, action)
   // applyAction returns a fresh copy, so updating it does not touch the input state.
   if (result.ok) result.state.rngState = rngState

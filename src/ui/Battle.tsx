@@ -66,7 +66,9 @@ export function Battle({ initialState, cpuDelayMs = CPU_DELAY_MS }: BattleProps)
   useEffect(() => {
     if (!cpuTurn) return
     const timer = setTimeout(() => {
-      const { action, result } = playCpuAction(state)
+      const move = playCpuAction(state)
+      if (!move) return // match over: nothing to play
+      const { action, result } = move
       if (result.ok) {
         setState(result.state)
         setCpuLog(describeCpuMove(state, action))
@@ -151,7 +153,9 @@ export function Battle({ initialState, cpuDelayMs = CPU_DELAY_MS }: BattleProps)
 
   return (
     <main className="battle">
-      {/* Locked during the CPU's turn and under the victory popup: no clicks, no Tab. */}
+      {/* Both board parts are locked during the CPU's turn and under the victory
+          popup: no clicks, no Tab. The CPU log sits between them, outside the
+          lock, so screen readers can still announce each CPU move. */}
       <div className="board" inert={locked}>
         {renderSide(CPU, 'top')}
         <TurnBar
@@ -160,9 +164,13 @@ export function Battle({ initialState, cpuDelayMs = CPU_DELAY_MS }: BattleProps)
           onEndTurn={() => run({ type: 'endTurn' })}
           endTurnRef={endTurnRef}
         />
-        <div className="cpu-log" aria-label="CPU log">
-          {cpuLog}
-        </div>
+      </div>
+
+      <div className="cpu-log" role="log" aria-label="CPU log">
+        {cpuLog}
+      </div>
+
+      <div className="board" inert={locked}>
         {renderSide(HUMAN, 'bottom')}
 
         <div className="message-bar" role="status">

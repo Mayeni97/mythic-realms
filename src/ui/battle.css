@@ -5,8 +5,12 @@
   margin: 0 auto;
   padding: 12px;
   position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 
+/* The board is split in two locked parts, with the CPU log between them. */
 .board {
   display: flex;
   flex-direction: column;

@@ -10,6 +10,11 @@ import { placeCreature } from '../helpers'
 
 afterEach(cleanup)
 
+/** The two locked parts of the board (CPU side + turn bar, and the player's side + hand). */
+function boardParts(container: HTMLElement): Element[] {
+  return Array.from(container.querySelectorAll('.board'))
+}
+
 describe('Battle', () => {
   it('hands the turn to the CPU when End turn is clicked', () => {
     render(<Battle />)
@@ -83,11 +88,11 @@ describe('Battle', () => {
     const playAgain = screen.getByRole('button', { name: 'Play again' })
     expect(screen.getByRole('dialog', { name: 'Player wins!' }).getAttribute('aria-modal')).toBe('true')
     expect(document.activeElement).toBe(playAgain)
-    expect(container.querySelector('.board')!.hasAttribute('inert')).toBe(true)
+    expect(boardParts(container).every((part) => part.hasAttribute('inert'))).toBe(true)
 
     fireEvent.click(playAgain)
 
-    expect(container.querySelector('.board')!.hasAttribute('inert')).toBe(false)
+    expect(boardParts(container).some((part) => part.hasAttribute('inert'))).toBe(false)
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'End turn' }))
   })
 
@@ -106,8 +111,7 @@ describe('Battle', () => {
     const { container } = render(<Battle initialState={state} cpuDelayMs={60_000} />)
     fireEvent.click(screen.getByRole('button', { name: 'End turn' }))
 
-    const board = container.querySelector('.board')!
-    expect(board.hasAttribute('inert')).toBe(true)
+    expect(boardParts(container).every((part) => part.hasAttribute('inert'))).toBe(true)
     expect(container.querySelectorAll('.hand .highlight-ready').length).toBe(0)
 
     const handSize = container.querySelectorAll('.hand .card').length
@@ -117,5 +121,17 @@ describe('Battle', () => {
     expect(screen.getByLabelText('Active player').textContent).toBe("CPU's turn")
     expect(screen.getByText('Turn 2')).toBeTruthy()
     expect(container.querySelectorAll('.hand .card').length).toBe(handSize)
+  })
+
+  it('keeps the CPU log readable by screen readers while the board is locked', async () => {
+    const { container } = render(<Battle cpuDelayMs={0} />)
+    fireEvent.click(screen.getByRole('button', { name: 'End turn' }))
+
+    // Wait for the CPU's first move to be logged, while it is still the CPU's turn.
+    const log = screen.getByRole('log', { name: 'CPU log' })
+    await waitFor(() => expect(log.textContent).not.toBe(''))
+
+    expect(log.closest('[inert]')).toBeNull()
+    expect(boardParts(container)).toHaveLength(2)
   })
 })

@@ -8,6 +8,8 @@ import {
   getLegalActions,
   playCpuAction,
   type Action,
+  type CpuChoice,
+  type CpuMove,
   type MatchState,
 } from '../src/engine'
 import { newBattle } from '../src/ui/matchSetup'
@@ -16,6 +18,20 @@ import { giveToHand, newMatch, placeCreature } from './helpers'
 /** Far more moves than any turn can need: 5 summons + 5 attacks + end turn. */
 const MAX_MOVES_PER_TURN = 50
 const MAX_TURNS = 300
+
+/** chooseAction for a match that is still running: fails the test if it returns null. */
+function choose(state: MatchState): CpuChoice {
+  const choice = chooseAction(state)
+  if (!choice) throw new Error('CPU found no move in an unfinished match')
+  return choice
+}
+
+/** playCpuAction for a match that is still running: fails the test if it returns null. */
+function play(state: MatchState): CpuMove {
+  const move = playCpuAction(state)
+  if (!move) throw new Error('CPU found no move in an unfinished match')
+  return move
+}
 
 function isLegal(state: MatchState, action: Action): boolean {
   return getLegalActions(state).some((a) => JSON.stringify(a) === JSON.stringify(action))
@@ -28,8 +44,8 @@ function playCpuTurn(start: MatchState): { state: MatchState; moves: Action[] } 
   const player = state.activePlayer
   while (state.activePlayer === player && state.phase !== 'gameOver') {
     if (moves.length >= MAX_MOVES_PER_TURN) throw new Error('CPU is stuck in a loop')
-    expect(isLegal(state, chooseAction(state).action)).toBe(true)
-    const { action, result } = playCpuAction(state)
+    expect(isLegal(state, choose(state).action)).toBe(true)
+    const { action, result } = play(state)
     if (!result.ok) throw new Error(`CPU made an illegal move: ${result.error.message}`)
     moves.push(action)
     state = result.state
@@ -58,7 +74,7 @@ describe('CPU choices', () => {
     giveToHand(state, 0, getCard('fire-ember-imp')) // cost 1
     const drakeUid = giveToHand(state, 0, getCard('fire-young-fire-drake')) // cost 2
 
-    expect(chooseAction(state).action).toEqual({ type: 'summon', cardUid: drakeUid })
+    expect(choose(state).action).toEqual({ type: 'summon', cardUid: drakeUid })
   })
 
   it('attacks the enemy player when no enemy creature dies in one hit', () => {
@@ -67,7 +83,7 @@ describe('CPU choices', () => {
     const attacker = placeCreature(state, 0, getCard('fire-ember-imp')) // 1 ATK
     placeCreature(state, 1, getCard('fire-young-fire-drake')) // 3 HP, 1 DEF
 
-    expect(chooseAction(state).action).toEqual({
+    expect(choose(state).action).toEqual({
       type: 'attack',
       attackerUid: attacker,
       target: { kind: 'player' },
@@ -80,7 +96,7 @@ describe('CPU choices', () => {
     const attacker = placeCreature(state, 0, getCard('fire-young-fire-drake')) // 3 ATK
     const victim = placeCreature(state, 1, getCard('fire-ember-imp')) // 2 HP, 0 DEF
 
-    expect(chooseAction(state).action).toEqual({
+    expect(choose(state).action).toEqual({
       type: 'attack',
       attackerUid: attacker,
       target: { kind: 'creature', uid: victim },
@@ -90,7 +106,17 @@ describe('CPU choices', () => {
   it('ends its turn when nothing else is legal', () => {
     const state = newMatch()
     state.players[0].hand = []
-    expect(chooseAction(state).action).toEqual({ type: 'endTurn' })
+    expect(choose(state).action).toEqual({ type: 'endTurn' })
+  })
+
+  it('picks no move at all once the match is over', () => {
+    const state = newMatch()
+    state.phase = 'gameOver'
+    state.winner = 1
+
+    expect(getLegalActions(state)).toEqual([])
+    expect(chooseAction(state)).toBeNull()
+    expect(playCpuAction(state)).toBeNull()
   })
 
   it('uses the seeded generator to break ties, without changing the input state', () => {
@@ -101,11 +127,11 @@ describe('CPU choices', () => {
     giveToHand(state, 0, getCard('fire-ember-imp'))
     const before = state.rngState
 
-    const choice = chooseAction(state)
+    const choice = choose(state)
     expect(choice.rngState).not.toBe(before)
     expect(state.rngState).toBe(before)
 
-    const { result } = playCpuAction(state)
+    const { result } = play(state)
     expect(result.ok && result.state.rngState).toBe(choice.rngState)
   })
 })
