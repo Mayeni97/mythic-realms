@@ -3,7 +3,7 @@
 // the first, and Shift+Tab on the first wraps to the last.
 
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { getCard } from '../../src/engine'
 import { HowToPlay } from '../../src/ui/HowToPlay'
 import { TrapChoice } from '../../src/ui/TrapChoice'
@@ -54,5 +54,13 @@ describe('focus stays inside popups', () => {
 
     expect(tab()).toBe(false) // cancelled: focus does not leave the popup
     expect(document.activeElement).toBe(playAgain)
+  })
+
+  it('declines the trap choice with the Escape key', () => {
+    const onChoose = vi.fn()
+    render(<TrapChoice prompt="CPU's Cinder Wolf attacks you." traps={[{ uid: 1, card: getCard('wind-gale-snare') }]} onChoose={onChoose} />)
+
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' })
+    expect(onChoose).toHaveBeenCalledWith(null)
   })
 })

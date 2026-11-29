@@ -1,9 +1,10 @@
 // The trap choice popup. When an enemy action matches some of your traps, the
 // match pauses and this lists those traps face up, with a button for each and
 // a "Don't use a trap" button. It is modal: the first button gets keyboard
-// focus, Tab stays inside it, Battle makes the board behind it inert, and the
-// CPU waits for a choice.
+// focus, Tab stays inside it, Escape means "Don't use a trap", Battle makes the
+// board behind it inert, and the CPU waits for a choice.
 
+import { useEffect } from 'react'
 import type { CardInstance } from '../engine'
 import { Card } from './Card'
 import { keepFocusInside } from './focusTrap'
@@ -17,6 +18,15 @@ export interface TrapChoiceProps {
 }
 
 export function TrapChoice({ prompt, traps, onChoose }: TrapChoiceProps) {
+  // Escape declines, wherever focus is: the safe choice, since unused traps stay set.
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') onChoose(null)
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [onChoose])
+
   return (
     <div
       className="trap-choice-overlay"

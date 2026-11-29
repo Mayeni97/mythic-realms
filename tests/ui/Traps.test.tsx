@@ -114,6 +114,22 @@ describe('your trap choice', () => {
   })
 })
 
+describe('declining with Escape', () => {
+  it('closes the popup, lets the attack land and keeps your trap set', async () => {
+    const state = cpuAboutToAttack()
+    armTrap(state, 0, GALE_SNARE)
+    render(<Battle initialState={state} cpuDelayMs={0} />)
+
+    await waitFor(() => expect(dialog()).not.toBeNull())
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' })
+
+    expect(dialog()).toBeNull()
+    const expectedHp = state.players[0].hp - STONE_GOLEM.attack!
+    await waitFor(() => expect(screen.getByLabelText('Player stats').textContent).toContain(`HP ${expectedHp}`))
+    expect(within(screen.getByRole('region', { name: 'Player' })).getByLabelText('Your face down trap')).toBeTruthy()
+  })
+})
+
 describe("the CPU's trap choice", () => {
   it('lets the CPU answer its own trap during your turn, then shows the trap face up for a moment', async () => {
     const state = newBattle()
