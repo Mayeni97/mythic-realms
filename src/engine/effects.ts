@@ -29,7 +29,7 @@ interface PendingTrigger {
   trigger: EffectTrigger
   card: Card
   owner: PlayerIndex
-  /** The creature on the board. For onDeath it is already in the graveyard. */
+  /** The creature on the board. For onDeath it is already in the graveyard; for onCast it is the spell. */
   uid: number
   depth: number
 }
@@ -205,7 +205,8 @@ function resolve(draft: MatchState, start: PendingTrigger[]): void {
       continue
     }
     // onSummon and startOfTurn need the creature to still be on the board.
-    if (pending.trigger !== 'onDeath' && !findOnBoard(draft, pending.owner, pending.uid)) continue
+    const needsBody = pending.trigger === 'onSummon' || pending.trigger === 'startOfTurn'
+    if (needsBody && !findOnBoard(draft, pending.owner, pending.uid)) continue
     queue.push(...fire(draft, pending))
   }
 }
@@ -216,7 +217,12 @@ function resolve(draft: MatchState, start: PendingTrigger[]): void {
  * Fire a trigger for these creatures of one player, in the order given.
  * Used for onSummon (one creature) and startOfTurn (the whole board).
  */
-export function fireTrigger(draft: MatchState, trigger: Exclude<EffectTrigger, 'onDeath'>, owner: PlayerIndex, uids: number[]): void {
+export function fireTrigger(
+  draft: MatchState,
+  trigger: 'onSummon' | 'startOfTurn',
+  owner: PlayerIndex,
+  uids: number[],
+): void {
   const start = uids.flatMap((uid): PendingTrigger[] => {
     const creature = findOnBoard(draft, owner, uid)
     return creature && hasTrigger(creature.card, trigger) ? [{ trigger, card: creature.card, owner, uid, depth: 1 }] : []
@@ -227,4 +233,30 @@ export function fireTrigger(draft: MatchState, trigger: Exclude<EffectTrigger, '
 /** After an attack: move creatures at 0 HP to the graveyard and run their onDeath effects. */
 export function resolveDeaths(draft: MatchState): void {
   resolve(draft, collectDeaths(draft, 1))
+}
+
+/** Cast a spell: run its onCast effects, and everything they cause, in order. */
+export function castSpellEffects(draft: MatchState, owner: PlayerIndex, spell: { uid: number; card: Card }): void {
+  resolve(draft, [{ trigger: 'onCast', card: spell.card, owner, uid: spell.uid, depth: 1 }])
+}
+
+/** Does this effect have anything to hit right now? Players are always there; creatures may not be. */
+function effectHasTarget(state: MatchState, effect: CardEffect, owner: PlayerIndex): boolean {
+  switch (effect.target) {
+    case 'enemyPlayer':
+    case 'ownerPlayer':
+      return true
+    case 'randomEnemyCreature':
+    case 'allEnemyCreatures':
+      return state.players[opponentOf(owner)].creatures.length > 0
+    case 'allFriendlyCreatures':
+      return state.players[owner].creatures.length > 0
+    case 'self':
+      return false // a spell has no body (the card validator rejects this for spells)
+  }
+}
+
+/** A spell can be cast when at least one of its effects has something to hit. */
+export function spellHasTarget(state: MatchState, card: Card, owner: PlayerIndex): boolean {
+  return card.effects.some((effect) => effect.trigger === 'onCast' && effectHasTarget(state, effect, owner))
 }

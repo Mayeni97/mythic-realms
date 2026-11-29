@@ -375,4 +375,40 @@ describe('Battle evolve', () => {
 
     expect(screen.getByRole('log', { name: 'Battle log' }).textContent).toBe('Unicorn healed CPU by 1')
   })
+
+  it('casts a spell you can afford when clicked, and shows its effects in the battle log', () => {
+    const state = newBattle()
+    state.players[0].mana = 2
+    const fireball = getCard('fire-fireball')
+    const enemy = getCard('fire-young-fire-drake') // 3 HP: the 4 damage destroys it
+    placeCreature(state, 1, enemy)
+    state.players[0].hand.push({ uid: 9999, card: fireball })
+    render(<Battle initialState={state} />)
+
+    const hand = () => within(screen.getByLabelText('Hand')).queryAllByLabelText(fireball.name)
+    const copiesBefore = hand().length
+    const card = hand()[copiesBefore - 1] // the copy added above
+    expect(card.className).not.toContain('dimmed')
+    fireEvent.click(card)
+
+    expect(hand()).toHaveLength(copiesBefore - 1)
+    expect(screen.getByRole('log', { name: 'Battle log' }).textContent).toBe(
+      `${fireball.name} dealt 3 damage to ${enemy.name}${fireball.name} dealt 2 damage to CPU`,
+    )
+  })
+
+  it('dims a spell with nothing to target and explains why when clicked', () => {
+    const state = newBattle()
+    state.players[0].mana = 3
+    const rockslide = getCard('earth-rockslide') // hits enemy creatures only; there are none
+    state.players[0].hand.push({ uid: 9999, card: rockslide })
+    render(<Battle initialState={state} />)
+
+    const copies = within(screen.getByLabelText('Hand')).getAllByLabelText(rockslide.name)
+    const card = copies[copies.length - 1] // the starting hand may hold one too
+    expect(card.className).toContain('dimmed')
+    fireEvent.click(card)
+
+    expect(screen.getByRole('status').textContent).toBe('Rockslide has nothing to target right now.')
+  })
 })

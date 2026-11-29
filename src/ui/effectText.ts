@@ -1,15 +1,18 @@
 // Display text for card effects. No rules here, only wording:
 //   - describeEffect: the ability line on a card,
 //     for example "When summoned: deal 1 damage to a random enemy creature."
+//     Spell effects happen when cast, so they have no prefix: "Deal 4 damage to ..."
 //   - describeEffectLog: one line of the battle log,
 //     for example "Ember Imp dealt 1 damage to Tide Sprite"
 
 import type { CardEffect, EffectLogEntry, EffectLogTarget, EffectTarget, EffectTrigger, PlayerIndex } from '../engine'
 
-const TRIGGER_TEXT: Record<EffectTrigger, string> = {
+/** Prefix for each trigger. Spells (onCast) have none: casting is the trigger. */
+const TRIGGER_TEXT: Record<EffectTrigger, string | null> = {
   onSummon: 'When summoned',
   onDeath: 'When destroyed',
   startOfTurn: 'At the start of your turn',
+  onCast: null,
 }
 
 const TARGET_TEXT: Record<EffectTarget, string> = {
@@ -44,7 +47,8 @@ export function describeEffect(effect: CardEffect): string {
       what = effect.target === 'enemyPlayer' ? `the enemy player draws ${cards(amount)}` : `draw ${cards(amount)}`
       break
   }
-  return `${TRIGGER_TEXT[effect.trigger]}: ${what}.`
+  const prefix = TRIGGER_TEXT[effect.trigger]
+  return prefix ? `${prefix}: ${what}.` : `${what[0].toUpperCase()}${what.slice(1)}.`
 }
 
 function targetName(target: EffectLogTarget, labels: Record<PlayerIndex, string>): string {

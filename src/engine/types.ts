@@ -27,6 +27,8 @@ export type EffectTrigger =
   | 'onDeath'
   /** The start of its owner's turn, while it is on the board. */
   | 'startOfTurn'
+  /** A spell is cast from the hand. Spells only, and the only trigger spells use. */
+  | 'onCast'
 
 /** What an effect does. */
 export type EffectAction =
@@ -193,6 +195,8 @@ export type Action =
   /** Turn the creature `targetUid` on your board into the evolved card `cardUid` from your hand. */
   | { type: 'evolve'; cardUid: number; targetUid: number }
   | { type: 'attack'; attackerUid: number; target: AttackTarget }
+  /** Cast the spell `cardUid` from your hand. Its effects pick their own targets. */
+  | { type: 'castSpell'; cardUid: number }
   | { type: 'endTurn' }
 
 export type ErrorCode =
@@ -210,6 +214,9 @@ export type ErrorCode =
   | 'TARGET_NOT_FOUND'
   /** Guard (or Flying Guard) is up, and this target is not one of those creatures. */
   | 'MUST_TARGET_GUARD'
+  | 'NOT_A_SPELL'
+  /** None of the spell's effects has anything to hit, for example no enemy creatures. */
+  | 'NO_VALID_TARGET'
 
 export interface EngineError {
   code: ErrorCode

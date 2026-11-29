@@ -1,11 +1,13 @@
 // A simple CPU opponent. It only ever picks from getLegalActions, in this order:
 //   1. Evolve a creature on its board, into the most expensive evolved card it can afford.
-//   2. Summon the most expensive creature it can afford.
-//   3. Attack with the next creature that can: hit an enemy creature this one
+//   2. Cast a spell that would destroy an enemy creature (the most expensive one).
+//   3. Summon the most expensive creature it can afford.
+//   4. If it can't summon anything, cast the most expensive spell it can.
+//   5. Attack with the next creature that can: hit an enemy creature this one
 //      blow would destroy, otherwise the enemy player. Guard and Flying are
 //      respected for free, since getLegalActions only lists allowed targets.
 //      If Guard blocks the player, it hits the weakest allowed creature.
-//   4. End the turn.
+//   6. End the turn.
 // Once the match is over there is no legal move, so it returns null instead.
 // Ties are broken with the match's seeded random generator, so the same seed
 // always plays the same game.
@@ -32,6 +34,9 @@ export interface CpuMove {
 type EvolveAction = Extract<Action, { type: 'evolve' }>
 type SummonAction = Extract<Action, { type: 'summon' }>
 type AttackAction = Extract<Action, { type: 'attack' }>
+type SpellAction = Extract<Action, { type: 'castSpell' }>
+/** Actions that play a card from the hand. */
+type HandCardAction = EvolveAction | SummonAction | SpellAction
 
 /** Pick one item. Only a real tie (2 or more items) uses up a random number. */
 function pickOne<T>(items: readonly T[], rngState: number): { item: T; rngState: number } {
@@ -40,21 +45,25 @@ function pickOne<T>(items: readonly T[], rngState: number): { item: T; rngState:
   return { item: items[pick.value], rngState: pick.state }
 }
 
-/** Evolve into the most expensive evolved card it can afford; ties broken with the seeded generator. */
-function chooseEvolve(state: MatchState, evolves: EvolveAction[], rngState: number): CpuChoice {
+/** Pick the most expensive of these hand card actions; ties broken with the seeded generator. */
+function chooseMostExpensive(state: MatchState, actions: HandCardAction[], rngState: number): CpuChoice {
   const hand = state.players[state.activePlayer].hand
-  const costOf = (a: EvolveAction) => hand.find((c) => c.uid === a.cardUid)?.card.cost ?? 0
-  const highest = Math.max(...evolves.map(costOf))
-  const { item, rngState: next } = pickOne(evolves.filter((a) => costOf(a) === highest), rngState)
+  const costOf = (a: HandCardAction) => hand.find((c) => c.uid === a.cardUid)?.card.cost ?? 0
+  const highest = Math.max(...actions.map(costOf))
+  const { item, rngState: next } = pickOne(actions.filter((a) => costOf(a) === highest), rngState)
   return { action: item, rngState: next }
 }
 
-function chooseSummon(state: MatchState, summons: SummonAction[], rngState: number): CpuChoice {
-  const hand = state.players[state.activePlayer].hand
-  const costOf = (a: SummonAction) => hand.find((c) => c.uid === a.cardUid)?.card.cost ?? 0
-  const highest = Math.max(...summons.map(costOf))
-  const { item, rngState: next } = pickOne(summons.filter((a) => costOf(a) === highest), rngState)
-  return { action: item, rngState: next }
+/**
+ * Would casting this spell destroy at least one enemy creature? Tries it on the
+ * engine (which returns a copy), so it uses the real effect rules. For a random
+ * target this is a best guess: the real cast may pick a different creature.
+ */
+function spellWouldDestroy(state: MatchState, action: SpellAction): boolean {
+  const result = applyAction(state, action)
+  if (!result.ok) return false
+  const enemy = opponentOf(state.activePlayer)
+  return result.state.players[enemy].graveyard.length > state.players[enemy].graveyard.length
 }
 
 /** Would this attack destroy the target creature? Uses the engine's own damage rule. */
@@ -104,10 +113,17 @@ export function chooseAction(state: MatchState): CpuChoice | null {
   if (legal.length === 0) return null
 
   const evolves = legal.filter((a): a is EvolveAction => a.type === 'evolve')
-  if (evolves.length > 0) return chooseEvolve(state, evolves, state.rngState)
+  if (evolves.length > 0) return chooseMostExpensive(state, evolves, state.rngState)
+
+  const spells = legal.filter((a): a is SpellAction => a.type === 'castSpell')
+  const killingSpells = spells.filter((a) => spellWouldDestroy(state, a))
+  if (killingSpells.length > 0) return chooseMostExpensive(state, killingSpells, state.rngState)
 
   const summons = legal.filter((a): a is SummonAction => a.type === 'summon')
-  if (summons.length > 0) return chooseSummon(state, summons, state.rngState)
+  if (summons.length > 0) return chooseMostExpensive(state, summons, state.rngState)
+
+  // Nothing to summon: use a spell instead.
+  if (spells.length > 0) return chooseMostExpensive(state, spells, state.rngState)
 
   const attacks = legal.filter((a): a is AttackAction => a.type === 'attack')
   if (attacks.length > 0) return chooseAttack(state, attacks, state.rngState)
