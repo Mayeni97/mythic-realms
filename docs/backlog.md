@@ -1,0 +1,22 @@
+# Mythic Realms Backlog
+
+Ideas to look at once the rudimentary product works (after E1 and E2). Not scheduled.
+
+## Gameplay
+- [ ] Card effects system: triggers (on summon, on death, on attack, start of turn) and actions (deal damage, heal, draw, restore defense, revive, move a card). Effects count against the power budget. Needed before spells and traps.
+- [ ] Three stage evolution lines, for example Elder Fire Drake.
+
+## Screen and UI
+- [ ] Choose which slot a creature goes in, instead of the first empty slot.
+- [ ] On screen how to play instructions for new players.
+- [ ] A small avatar image for each player, next to their HP panel.
+
+## Testing
+- [ ] Watch mode: CPU plays CPU on screen, for testing and balance checks.
+
+## Done
+- [x] New random seed for every match, with the seed shown in a corner for replays.
+
+## Visuals
+- [ ] 2D polish first: card slide, flip, glow and hit animations (CSS or Framer Motion).
+- [ ] Three.js showpiece moments later: 3D pack opening or evolution and fusion effects.

@@ -264,12 +264,6 @@ Graveyard viewer: when a revive card is played, animate the graveyard cards fann
 
 ## 17. Ideas Backlog
 
-Ideas to build after the core game works (after Milestone D2). Not yet scheduled.
-
-- [ ] Choose which slot a creature goes in, instead of the first empty slot.
-- [ ] On screen how to play instructions for new players.
-- [ ] New random seed for every match and on Play again, with the seed shown small in a corner so a match can be replayed to find bugs.
-  - [ ] A small avatar image for each player, placed next to their HP panel. Avatars can come from the same art pipeline as the cards.
-    - [ ] Watch mode: CPU plays CPU on screen, with pauses between moves, for testing and balance checks.
+Ideas live in docs/backlog.md in the repo, not in this spec. This spec is frozen while building; each milestone prompt carries its own rules.
 
 Note: the evolution cost rule (pay the difference when evolving, full cost otherwise) is decided and lives in section 7.
