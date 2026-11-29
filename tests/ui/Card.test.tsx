@@ -5,6 +5,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { getCard } from '../../src/engine'
 import { Card } from '../../src/ui/Card'
+import { GALE_HAWK, SKY_WARDEN, TEST_WALL } from '../fixtures/testCards'
 
 afterEach(cleanup)
 
@@ -45,5 +46,19 @@ describe('Card', () => {
     render(<Card card={drake} />)
     expect(screen.queryByRole('button')).toBeNull()
     expect(screen.getByLabelText(drake.name).hasAttribute('tabindex')).toBe(false)
+  })
+
+  it('gives Guard creatures a shield style border and Flying creatures a wing icon', () => {
+    const { rerender } = render(<Card card={TEST_WALL} />)
+    expect(screen.getByLabelText(TEST_WALL.name).className).toContain('keyword-guard')
+    expect(screen.queryByRole('img', { name: 'Flying' })).toBeNull()
+
+    rerender(<Card card={GALE_HAWK} />)
+    expect(screen.getByLabelText(GALE_HAWK.name).className).not.toContain('keyword-guard')
+    expect(screen.getByRole('img', { name: 'Flying' })).toBeTruthy()
+
+    rerender(<Card card={SKY_WARDEN} />)
+    expect(screen.getByLabelText(SKY_WARDEN.name).className).toContain('keyword-guard')
+    expect(screen.getByRole('img', { name: 'Flying' })).toBeTruthy()
   })
 })

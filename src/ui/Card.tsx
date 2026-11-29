@@ -48,6 +48,8 @@ export function Card({ card, hp, defense, dimmed = false, highlight = 'none', ev
     `element-${card.element.toLowerCase()}`,
     dimmed ? 'dimmed' : '',
     highlight !== 'none' ? `highlight-${highlight}` : '',
+    // Guard gets a shield style border (see battle.css).
+    card.keywords.includes('Guard') ? 'keyword-guard' : '',
     onClick ? 'clickable' : '',
   ]
 
@@ -93,6 +95,11 @@ export function Card({ card, hp, defense, dimmed = false, highlight = 'none', ev
         <span className="art-icon" aria-hidden="true">
           {ELEMENT_ICONS[card.element]}
         </span>
+        {card.keywords.includes('Flying') && (
+          <span className="flying-icon" role="img" aria-label="Flying" title="Flying">
+            🪽
+          </span>
+        )}
         {card.evolvesFrom && <span className="evolution-tag">Evolves from {nameOf(card.evolvesFrom)}</span>}
       </div>
 
