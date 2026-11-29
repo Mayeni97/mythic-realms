@@ -15,7 +15,7 @@ import {
   type ActionResult,
   type MatchState,
 } from '../src/engine'
-import { SPROUT, STONE_GOLEM } from './fixtures/testCards'
+import { SPROUT, STONE_GOLEM, testCreature } from './fixtures/testCards'
 import { expectOk, giveToHand, newMatch, placeCreature } from './helpers'
 
 const FLAME_BLADE = getCard('fire-flame-blade') // 2: +4 ATK, +1 HP
@@ -157,6 +157,35 @@ describe('equipment and its creature', () => {
     // Player 0's next turn starts after both players end a turn.
     const next = play(play(withHalo, { type: 'endTurn' }), { type: 'endTurn' })
     expect(next.players[0].creatures[0].currentHp).toBe(3 + 2)
+  })
+
+  it('skips its start of turn effect if its creature died and came back without it', () => {
+    // Board order [shaker, raiser, wearer]. At the start of the turn the shaker hits
+    // every friendly creature for 1, destroying the wearer (Halo goes to the graveyard).
+    // The raiser then revives the top creature: the wearer, without Halo. Halo's
+    // queued heal must not fire for that new body.
+    const tough = { cost: 1, element: 'Earth' as const, hp: 50, attack: 0, defense: 0 }
+    const shaker = testCreature({
+      ...tough, id: 'test-shaker', name: 'Test Shaker',
+      effects: [{ trigger: 'startOfTurn', action: 'dealDamage', target: 'allFriendlyCreatures', amount: 1 }],
+    })
+    const raiser = testCreature({
+      ...tough, id: 'test-raiser', name: 'Test Raiser',
+      effects: [{ trigger: 'startOfTurn', action: 'revive', target: 'ownerPlayer', amount: 1, pick: 'top' }],
+    })
+    const state = play(setup(), { type: 'endTurn' }) // player 1's turn; player 0's starts next
+    state.players[0].graveyard = []
+    placeCreature(state, 0, shaker)
+    placeCreature(state, 0, raiser)
+    const wearer = placeCreature(state, 0, SPROUT)
+    const sprout = state.players[0].creatures[2]
+    sprout.equipment.push({ uid: 9300, card: HALO })
+    sprout.currentHp = 1
+
+    const after = play(state, { type: 'endTurn' })
+
+    expect(after.players[0].creatures.find((c) => c.uid === wearer)?.equipment).toEqual([]) // back, without Halo
+    expect(after.effectLog.some((e) => e.kind === 'effect' && e.source === HALO.name)).toBe(false)
   })
 
   it('fires its on death effect when the equipped creature is destroyed', () => {

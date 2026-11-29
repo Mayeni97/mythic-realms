@@ -43,6 +43,12 @@ interface PendingTrigger {
   depth: number
   /** Traps only: the enemy creature that set the trap off. */
   triggeringUid?: number
+  /**
+   * Equipment only: the equipment card firing for creature `uid`. A startOfTurn
+   * effect is skipped if this equipment is no longer attached to that creature
+   * (for example the creature died and was revived, without its equipment).
+   */
+  equipmentUid?: number
 }
 
 /** One thing an effect is applied to. */
@@ -82,8 +88,13 @@ function hasTrigger(card: Card, trigger: EffectTrigger): boolean {
  * so "self" means the creature.
  */
 function triggersFor(creature: CreatureOnBoard, trigger: EffectTrigger, owner: PlayerIndex, depth: number): PendingTrigger[] {
-  const cards = [creature.card, ...creature.equipment.map((e) => e.card)]
-  return cards.filter((card) => hasTrigger(card, trigger)).map((card) => ({ trigger, card, owner, uid: creature.uid, depth }))
+  const own: PendingTrigger[] = hasTrigger(creature.card, trigger)
+    ? [{ trigger, card: creature.card, owner, uid: creature.uid, depth }]
+    : []
+  const fromEquipment = creature.equipment
+    .filter((item) => hasTrigger(item.card, trigger))
+    .map((item): PendingTrigger => ({ trigger, card: item.card, owner, uid: creature.uid, depth, equipmentUid: item.uid }))
+  return [...own, ...fromEquipment]
 }
 
 /** Every creature at 0 HP goes to the graveyard (with its equipment), in board order. Returns their onDeath triggers. */
@@ -326,9 +337,14 @@ function resolve(draft: MatchState, start: PendingTrigger[]): void {
       stopped = true
       continue
     }
-    // onSummon and startOfTurn need the creature to still be on the board.
+    // onSummon and startOfTurn need the creature to still be on the board, and an
+    // equipment effect needs that equipment to still be attached to it.
     const needsBody = pending.trigger === 'onSummon' || pending.trigger === 'startOfTurn'
-    if (needsBody && !findOnBoard(draft, pending.owner, pending.uid)) continue
+    if (needsBody) {
+      const body = findOnBoard(draft, pending.owner, pending.uid)
+      if (!body) continue
+      if (pending.equipmentUid !== undefined && !body.equipment.some((e) => e.uid === pending.equipmentUid)) continue
+    }
     queue.push(...fire(draft, pending))
   }
 }

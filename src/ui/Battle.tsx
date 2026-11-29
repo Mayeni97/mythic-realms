@@ -522,16 +522,16 @@ export function Battle({
         Seed {state.seed}
       </div>
 
-      {/* Works on either player's turn, but not under a popup. */}
-      <button
-        type="button"
-        className="guide-button"
-        ref={guideButtonRef}
-        inert={popupOpen || gameOver}
-        onClick={() => setGuideOpen(true)}
-      >
-        How to play
-      </button>
+      {/* Outside the locked board, so they work on either player's turn, but not under a popup.
+          Your graveyard can be looked through at any time; the CPU waits while it is open. */}
+      <div className="corner-buttons" inert={popupOpen || gameOver}>
+        <button type="button" className="graveyard-button" onClick={() => setGraveyardOpen(true)}>
+          Graveyard ({human.graveyard.length})
+        </button>
+        <button type="button" className="guide-button" ref={guideButtonRef} onClick={() => setGuideOpen(true)}>
+          How to play
+        </button>
+      </div>
 
       {guideOpen && <HowToPlay onClose={closeGuide} />}
 

@@ -24,7 +24,8 @@
 .guide-box button:focus-visible,
 .trap-choice-box button:focus-visible,
 .graveyard-box button:focus-visible,
-.guide-button:focus-visible {
+.guide-button:focus-visible,
+.graveyard-button:focus-visible {
   outline: 3px solid #ffd24a;
   outline-offset: 2px;
 }
@@ -443,10 +444,17 @@
 
 /* ---------- How to Play ---------- */
 
-.guide-button {
+/* The corner buttons sit outside the locked board, so they work on either turn. */
+.corner-buttons {
   position: fixed;
   top: 8px;
   right: 8px;
+  display: flex;
+  gap: 6px;
+}
+
+.guide-button,
+.graveyard-button {
   font: inherit;
   font-size: 0.8rem;
   padding: 4px 10px;
@@ -580,12 +588,6 @@
     opacity: 0;
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .graveyard-fan-card,
-  .revive-rise {
-    animation: none;
-  }
-}
 
 /* A creature brought back by a top revive rises out of the graveyard pile. */
 .revive-rise {
@@ -603,5 +605,13 @@
   from {
     transform: translate(-50%, 60%) scale(0.5);
     opacity: 0;
+  }
+}
+
+/* Last in the file, so it overrides every animation above for people who ask for less motion. */
+@media (prefers-reduced-motion: reduce) {
+  .graveyard-fan-card,
+  .revive-rise {
+    animation: none;
   }
 }

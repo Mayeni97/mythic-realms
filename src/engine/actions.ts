@@ -405,6 +405,8 @@ export function setTrap(state: MatchState, cardUid: number): ActionResult {
 }
 
 export function validateRespondToTrap(state: MatchState, trapUid: number | null): EngineError | null {
+  // A revive choice is waiting instead: say so, as every other action does.
+  if (state.pendingRevive) return error('REVIVE_CHOICE_PENDING', 'Waiting for a creature to revive.')
   const pending = state.pendingTrap
   if (!pending) return error('NO_TRAP_CHOICE', 'There is no trap choice to answer.')
   if (trapUid !== null && !pending.trapUids.includes(trapUid)) {
@@ -481,6 +483,8 @@ export function equip(state: MatchState, cardUid: number, targetUid: number): Ac
 // ---------- Revive choice ----------
 
 export function validateRespondToRevive(state: MatchState, cardUid: number): EngineError | null {
+  // A trap choice is waiting instead: say so, as every other action does.
+  if (state.pendingTrap) return error('TRAP_CHOICE_PENDING', 'Waiting for a trap choice.')
   const pending = state.pendingRevive
   if (!pending) return error('NO_REVIVE_CHOICE', 'There is no revive choice to answer.')
   if (!pending.optionUids.includes(cardUid)) {

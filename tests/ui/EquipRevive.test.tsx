@@ -99,6 +99,24 @@ describe('the graveyard', () => {
     expect(screen.queryByRole('dialog', { name: 'Your graveyard' })).toBeNull()
   })
 
+  it("can be opened during the CPU's turn from the corner button, and the CPU waits while it is open", async () => {
+    const state = expectOk(applyAction(newBattle(), { type: 'endTurn' }))
+    state.players[1].hand = [] // with nothing to play, the CPU will just end its turn
+    bury(state, 0, DRAKE)
+    render(<Battle initialState={state} cpuDelayMs={20} />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Graveyard (1)' }))
+    expect(screen.getByRole('dialog', { name: 'Your graveyard' })).toBeTruthy()
+
+    // Well past the CPU's 20 ms pause, it still hasn't moved.
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    expect(screen.getByLabelText('Active player').textContent).toBe("CPU's turn")
+    expect(log()).toBe('')
+
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' })
+    await waitFor(() => expect(screen.getByLabelText('Active player').textContent).toBe("Player's turn"))
+  })
+
   it("shows only the count of the enemy's graveyard", () => {
     const state = yourTurn()
     bury(state, 1, DRAKE, GRIFFIN)

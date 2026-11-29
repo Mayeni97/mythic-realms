@@ -156,6 +156,22 @@ describe('choose revive', () => {
     expect(errorCode(applyAction(after, pick(golem)))).toBe('NO_REVIVE_CHOICE')
   })
 
+  it('answers a mixed up choice with the pending error for the choice that is waiting', () => {
+    // A revive choice waits: answering a trap is refused with REVIVE_CHOICE_PENDING.
+    const state = setup()
+    bury(state, 0, SPROUT)
+    const reviving = play(state, cast(giveToHand(state, 0, RESURRECTION)))
+    expect(errorCode(applyAction(reviving, { type: 'respondToTrap', trapUid: null }))).toBe('REVIVE_CHOICE_PENDING')
+
+    // A trap choice waits: answering a revive is refused with TRAP_CHOICE_PENDING.
+    const trapped = setup()
+    const attacker = placeCreature(trapped, 0, SPROUT)
+    trapped.players[1].traps.push({ uid: 7950, card: getCard('wind-gale-snare'), setOnTurn: 0 })
+    const paused = play(trapped, { type: 'attack', attackerUid: attacker, target: { kind: 'player' } })
+    expect(paused.pendingTrap).not.toBeNull()
+    expect(errorCode(applyAction(paused, pick(1)))).toBe('TRAP_CHOICE_PENDING')
+  })
+
   it('lets the CPU bring back its most expensive creature', () => {
     const state = setup()
     const [, titan] = bury(state, 0, SPROUT, MAGMA_TITAN, STONE_GOLEM)
