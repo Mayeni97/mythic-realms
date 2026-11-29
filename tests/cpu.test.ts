@@ -12,7 +12,9 @@ import {
   type CpuMove,
   type MatchState,
 } from '../src/engine'
+import { nextInt } from '../src/engine/random'
 import { newBattle } from '../src/ui/matchSetup'
+import { STONE_GOLEM, testCreature } from './fixtures/testCards'
 import { giveToHand, newMatch, placeCreature } from './helpers'
 
 /** Far more moves than any turn can need: 5 summons + 5 attacks + end turn. */
@@ -158,6 +160,34 @@ describe('CPU choices', () => {
 
     const { result } = play(state)
     expect(result.ok && result.state.rngState).toBe(choice.rngState)
+  })
+
+  it('hands the random state from its tie-break to the effects of its move', () => {
+    // Two equal summons, each hitting a random enemy creature: the tie-break uses
+    // one random number, then the effect uses the next one.
+    const sniper = testCreature({
+      id: 'test-sniper', name: 'Test Sniper', cost: 1, element: 'Fire', hp: 1, attack: 1, defense: 0,
+      effects: [{ trigger: 'onSummon', action: 'dealDamage', target: 'randomEnemyCreature', amount: 1 }],
+    })
+    const state = newMatch()
+    state.players[0].hand = []
+    state.players[0].mana = 1
+    const snipers = [giveToHand(state, 0, sniper), giveToHand(state, 0, sniper)]
+    const enemies = [0, 1, 2].map(() => placeCreature(state, 1, STONE_GOLEM))
+    const before = structuredClone(state)
+
+    // Work out both random numbers by hand, the same way the engine does.
+    const tieBreak = nextInt(state.rngState, snipers.length)
+    const effectPick = nextInt(tieBreak.state, enemies.length)
+
+    const { action, result } = play(state)
+    if (!result.ok) throw new Error(result.error.message)
+
+    expect(action).toEqual({ type: 'summon', cardUid: snipers[tieBreak.value] })
+    const hit = result.state.players[1].creatures.filter((c) => c.currentHp < STONE_GOLEM.hp!).map((c) => c.uid)
+    expect(hit).toEqual([enemies[effectPick.value]])
+    expect(result.state.rngState).toBe(effectPick.state)
+    expect(state).toEqual(before) // the input state is not changed
   })
 })
 
