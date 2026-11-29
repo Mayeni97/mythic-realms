@@ -1,9 +1,10 @@
 // The How to Play guide: a modal popup with the rules in short sentences.
-// Close gets keyboard focus when it opens, Escape or Close shuts it, and
-// Battle makes the board behind it inert (like the victory screen).
+// Close gets keyboard focus when it opens, Tab stays inside it, Escape or
+// Close shuts it, and Battle makes the board behind it inert (like the victory screen).
 
 import { useEffect } from 'react'
 import { DEFAULT_SETTINGS } from '../engine'
+import { keepFocusInside } from './focusTrap'
 
 export interface HowToPlayProps {
   onClose: () => void
@@ -40,7 +41,7 @@ export function HowToPlay({ onClose }: HowToPlayProps) {
   }, [onClose])
 
   return (
-    <div className="guide-overlay" role="dialog" aria-modal="true" aria-labelledby="guide-title">
+    <div className="guide-overlay" onKeyDown={keepFocusInside} role="dialog" aria-modal="true" aria-labelledby="guide-title">
       <div className="guide-box">
         <h2 id="guide-title">How to play</h2>
         <ul className="guide-rules">

@@ -22,6 +22,7 @@
 .turn-bar button:focus-visible,
 .victory-box button:focus-visible,
 .guide-box button:focus-visible,
+.trap-choice-box button:focus-visible,
 .guide-button:focus-visible {
   outline: 3px solid #ffd24a;
   outline-offset: 2px;
@@ -81,6 +82,46 @@
   height: 50px;
 }
 
+/* A set trap: a small card back that fills the slot. */
+.trap-slot.filled {
+  position: relative;
+  border: none;
+}
+.trap-slot .card-back {
+  width: 80px;
+  height: 50px;
+  box-sizing: border-box;
+}
+.peek-button {
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  font: inherit;
+  font-size: 0.6rem;
+  padding: 0 4px;
+  border-radius: 4px;
+  border: none;
+  background: #8a7cc4;
+  color: #14111c;
+  cursor: pointer;
+}
+.peek-button:focus-visible {
+  outline: 3px solid #ffd24a;
+  outline-offset: 2px;
+}
+
+/* A face up trap (peeked, or just fired) floats next to its small slot. */
+.trap-popout {
+  position: absolute;
+  top: 0;
+  left: calc(100% + 6px);
+  /* Above the board, but below the popup overlays (z-index 10). */
+  z-index: 5;
+}
+.trap-popout.revealed .card {
+  box-shadow: 0 0 0 3px #ff9f1a;
+}
+
 .player-info {
   display: flex;
   flex-direction: column;
@@ -123,7 +164,8 @@
 
 .turn-bar button,
 .victory-box button,
-.guide-box button {
+.guide-box button,
+.trap-choice-box button {
   font: inherit;
   padding: 6px 16px;
   border-radius: 6px;
@@ -359,6 +401,8 @@
 .victory-overlay {
   position: fixed;
   inset: 0;
+  /* Above everything on the board, including a peeked trap (z-index 5). */
+  z-index: 10;
   display: grid;
   place-items: center;
   background: rgba(10, 8, 16, 0.75);
@@ -390,6 +434,8 @@
 .guide-overlay {
   position: fixed;
   inset: 0;
+  /* Above everything on the board, including a peeked trap (z-index 5). */
+  z-index: 10;
   display: grid;
   place-items: center;
   background: rgba(10, 8, 16, 0.75);
@@ -414,4 +460,40 @@
 
 .guide-rules li + li {
   margin-top: 6px;
+}
+
+/* ---------- Trap choice ---------- */
+
+.trap-choice-overlay {
+  position: fixed;
+  inset: 0;
+  /* Above everything on the board, including a peeked trap (z-index 5). */
+  z-index: 10;
+  display: grid;
+  place-items: center;
+  background: rgba(10, 8, 16, 0.75);
+}
+
+.trap-choice-box {
+  max-width: 90vw;
+  max-height: 90vh;
+  overflow-y: auto;
+  padding: 24px 32px;
+  border-radius: 12px;
+  background: #1d1928;
+  text-align: center;
+}
+
+.trap-choice-cards {
+  display: flex;
+  gap: 16px;
+  justify-content: center;
+  margin-bottom: 16px;
+}
+
+.trap-choice-option {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
 }

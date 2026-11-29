@@ -10,6 +10,7 @@ Ideas to look at once the rudimentary product works (after E1 and E2). Not sched
 - [ ] Choose which slot a creature goes in, instead of the first empty slot.
 - [x] On screen how to play instructions for new players.
 - [ ] A small avatar image for each player, next to their HP panel.
+- [ ] Match history panel: a scrollable list of every move and effect from both players, grouped by turn, newest at the bottom. Keep the full history in the match state instead of clearing the log each action.
 
 ## Testing
 - [ ] Watch mode: CPU plays CPU on screen, for testing and balance checks.

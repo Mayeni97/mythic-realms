@@ -860,5 +860,179 @@
     "artPrompt": "Wisps of dark purple energy pulled from a victim into a shadowy hand, fantasy card art",
     "artStatus": "placeholder",
     "artFile": ""
+  },
+  {
+    "id": "wind-gale-snare",
+    "name": "Gale Snare",
+    "type": "trap",
+    "cost": 2,
+    "element": "Wind",
+    "rarity": "Common",
+    "family": "Trap",
+    "keywords": [],
+    "effectText": "",
+    "effects": [
+      {
+        "trigger": "onEnemyAttack",
+        "action": "cancelAttack",
+        "target": "triggeringCreature",
+        "amount": 1
+      }
+    ],
+    "evolvesFrom": "",
+    "fusionOf": [],
+    "artPrompt": "A sudden whirlwind knocking a charging beast off its feet, fantasy card art",
+    "artStatus": "placeholder",
+    "artFile": ""
+  },
+  {
+    "id": "earth-spike-pit",
+    "name": "Spike Pit",
+    "type": "trap",
+    "cost": 1,
+    "element": "Earth",
+    "rarity": "Common",
+    "family": "Trap",
+    "keywords": [],
+    "effectText": "",
+    "effects": [
+      {
+        "trigger": "onEnemyAttack",
+        "action": "dealDamage",
+        "target": "triggeringCreature",
+        "amount": 4
+      }
+    ],
+    "evolvesFrom": "",
+    "fusionOf": [],
+    "artPrompt": "A hidden pit lined with sharp stone spikes opening under a creature, fantasy card art",
+    "artStatus": "placeholder",
+    "artFile": ""
+  },
+  {
+    "id": "water-undertow",
+    "name": "Undertow",
+    "type": "trap",
+    "cost": 2,
+    "element": "Water",
+    "rarity": "Common",
+    "family": "Trap",
+    "keywords": [],
+    "effectText": "",
+    "effects": [
+      {
+        "trigger": "onEnemySummon",
+        "action": "dealDamage",
+        "target": "triggeringCreature",
+        "amount": 4
+      },
+      {
+        "trigger": "onEnemySummon",
+        "action": "drawCards",
+        "target": "ownerPlayer",
+        "amount": 1
+      }
+    ],
+    "evolvesFrom": "",
+    "fusionOf": [],
+    "artPrompt": "A dark current dragging a newly arrived creature under the waves, fantasy card art",
+    "artStatus": "placeholder",
+    "artFile": ""
+  },
+  {
+    "id": "light-mirror-ward",
+    "name": "Mirror Ward",
+    "type": "trap",
+    "cost": 2,
+    "element": "Light",
+    "rarity": "Common",
+    "family": "Trap",
+    "keywords": [],
+    "effectText": "",
+    "effects": [
+      {
+        "trigger": "onEnemyAttack",
+        "action": "cancelAttack",
+        "target": "triggeringCreature",
+        "amount": 1
+      },
+      {
+        "trigger": "onEnemyAttack",
+        "action": "dealDamage",
+        "target": "triggeringCreature",
+        "amount": 3
+      }
+    ],
+    "evolvesFrom": "",
+    "fusionOf": [],
+    "artPrompt": "A shining mirror shield reflecting an attack back at the attacker, fantasy card art",
+    "artStatus": "placeholder",
+    "artFile": ""
+  },
+  {
+    "id": "fire-ember-mine",
+    "name": "Ember Mine",
+    "type": "trap",
+    "cost": 3,
+    "element": "Fire",
+    "rarity": "Common",
+    "family": "Trap",
+    "keywords": [],
+    "effectText": "",
+    "effects": [
+      {
+        "trigger": "onEnemySummon",
+        "action": "dealDamage",
+        "target": "allEnemyCreatures",
+        "amount": 3
+      },
+      {
+        "trigger": "onEnemySummon",
+        "action": "dealDamage",
+        "target": "enemyPlayer",
+        "amount": 2
+      }
+    ],
+    "evolvesFrom": "",
+    "fusionOf": [],
+    "artPrompt": "A buried rune exploding into flames beneath an enemy army, fantasy card art",
+    "artStatus": "placeholder",
+    "artFile": ""
+  },
+  {
+    "id": "shadow-soul-snare",
+    "name": "Soul Snare",
+    "type": "trap",
+    "cost": 4,
+    "element": "Shadow",
+    "rarity": "Common",
+    "family": "Trap",
+    "keywords": [],
+    "effectText": "",
+    "effects": [
+      {
+        "trigger": "onEnemyAttack",
+        "action": "cancelAttack",
+        "target": "triggeringCreature",
+        "amount": 1
+      },
+      {
+        "trigger": "onEnemyAttack",
+        "action": "dealDamage",
+        "target": "triggeringCreature",
+        "amount": 6
+      },
+      {
+        "trigger": "onEnemyAttack",
+        "action": "heal",
+        "target": "ownerPlayer",
+        "amount": 4
+      }
+    ],
+    "evolvesFrom": "",
+    "fusionOf": [],
+    "artPrompt": "Ghostly chains rising from the ground to bind an attacker and drain its life, fantasy card art",
+    "artStatus": "placeholder",
+    "artFile": ""
   }
 ]

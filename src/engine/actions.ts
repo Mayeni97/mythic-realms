@@ -1,11 +1,25 @@
-// Player actions: summonCreature, evolveCreature, attack, castSpell, endTurn.
-// Each validates the move, then returns a NEW state (the input is never changed).
+// Player actions: summonCreature, evolveCreature, attack, castSpell, setTrap,
+// respondToTrap, endTurn. Each validates the move, then returns a NEW state
+// (the input is never changed).
 // Card effects fire from here: onSummon after summoning or evolving, onDeath
 // when an attack destroys a creature, onCast when a spell is cast, and
 // startOfTurn when the next turn begins.
+//
+// Traps: when an attack is declared, or a creature is summoned or evolved, the
+// enemy's armed matching traps are offered. The match then pauses with a
+// pendingTrap, and only respondToTrap is allowed until the defender chooses one
+// trap to fire, or none. A paused attack finishes after that choice.
 
 import { applyDamage } from './damage'
-import { castSpellEffects, damagePlayer, fireTrigger, resolveDeaths, spellHasTarget } from './effects'
+import {
+  armedTraps,
+  castSpellEffects,
+  damagePlayer,
+  fireTrap,
+  fireTrigger,
+  resolveDeaths,
+  spellHasTarget,
+} from './effects'
 import { availableMana, opponentOf, passTurn, spendMana } from './turn'
 import type {
   Action,
@@ -16,7 +30,9 @@ import type {
   EngineError,
   ErrorCode,
   MatchState,
+  PlayerIndex,
   PlayerState,
+  TrapTrigger,
 } from './types'
 
 // ---------- Small helpers ----------
@@ -48,10 +64,36 @@ function gameOverError(state: MatchState): EngineError | null {
   return state.phase === 'gameOver' ? error('GAME_OVER', 'The match is already over.') : null
 }
 
+/** Stops every normal action: the match is over, or a trap choice must be answered first. */
+function busyError(state: MatchState): EngineError | null {
+  const over = gameOverError(state)
+  if (over) return over
+  if (state.pendingTrap) return error('TRAP_CHOICE_PENDING', 'Waiting for a trap choice.')
+  return null
+}
+
+/**
+ * Offer the defender's armed traps for this trigger. If any match, pause the
+ * match with a pendingTrap and return true; otherwise return false.
+ */
+function offerTraps(
+  draft: MatchState,
+  trigger: TrapTrigger,
+  triggeringUid: number,
+  attack: { attackerUid: number; target: AttackTarget } | null,
+): boolean {
+  if (draft.phase === 'gameOver') return false
+  const defender: PlayerIndex = opponentOf(draft.activePlayer)
+  const matching = armedTraps(draft, defender, trigger)
+  if (matching.length === 0) return false
+  draft.pendingTrap = { defender, trigger, trapUids: matching.map((t) => t.uid), triggeringUid, attack }
+  return true
+}
+
 // ---------- Summon ----------
 
 export function validateSummon(state: MatchState, cardUid: number): EngineError | null {
-  const over = gameOverError(state)
+  const over = busyError(state)
   if (over) return over
 
   const player = state.players[state.activePlayer]
@@ -92,6 +134,8 @@ export function summonCreature(state: MatchState, cardUid: number): ActionResult
     equipment: [],
   })
   fireTrigger(draft, 'onSummon', draft.activePlayer, [instance.uid])
+  // Offered even if its own onSummon effect destroyed it: the summon still happened.
+  offerTraps(draft, 'onEnemySummon', instance.uid, null)
   return success(draft)
 }
 
@@ -106,7 +150,7 @@ export function evolveCost(evolved: Card, earlier: Card): number {
 }
 
 export function validateEvolve(state: MatchState, cardUid: number, targetUid: number): EngineError | null {
-  const over = gameOverError(state)
+  const over = busyError(state)
   if (over) return over
 
   const player = state.players[state.activePlayer]
@@ -161,8 +205,10 @@ export function evolveCreature(state: MatchState, cardUid: number, targetUid: nu
     equipment: earlier.equipment,
   }
   player.graveyard.push({ uid: earlier.uid, card: earlier.card })
-  // Entering the board by evolving counts as being summoned.
+  // Entering the board by evolving counts as being summoned, for its own effects and for enemy traps.
   fireTrigger(draft, 'onSummon', draft.activePlayer, [instance.uid])
+  // Offered even if its own onSummon effect destroyed it: the summon still happened.
+  offerTraps(draft, 'onEnemySummon', instance.uid, null)
   return success(draft)
 }
 
@@ -207,7 +253,7 @@ export function validateAttack(
   attackerUid: number,
   target: AttackTarget,
 ): EngineError | null {
-  const over = gameOverError(state)
+  const over = busyError(state)
   if (over) return over
 
   const attacker = findCreature(state.players[state.activePlayer], attackerUid)
@@ -234,30 +280,44 @@ function damageCreature(draft: MatchState, target: CreatureOnBoard, amount: numb
   target.currentDefense = result.defense
 }
 
+/**
+ * Deal an attack's damage. A trap may have destroyed the attacker or the
+ * creature it was attacking first; then there is nothing left to hit.
+ */
+function finishAttack(draft: MatchState, attackerUid: number, target: AttackTarget): void {
+  const attacker = findCreature(draft.players[draft.activePlayer], attackerUid)
+  if (!attacker || draft.phase === 'gameOver') return
+  const defenderIndex = opponentOf(draft.activePlayer)
+  const amount = attacker.card.attack ?? 0
+
+  if (target.kind === 'player') {
+    damagePlayer(draft, defenderIndex, amount)
+  } else {
+    const victim = findCreature(draft.players[defenderIndex], target.uid)
+    if (!victim) return
+    damageCreature(draft, victim, amount)
+    resolveDeaths(draft)
+  }
+}
+
 export function attack(state: MatchState, attackerUid: number, target: AttackTarget): ActionResult {
   const err = validateAttack(state, attackerUid, target)
   if (err) return fail(err)
 
   const draft = startDraft(state)
-  const defenderIndex = opponentOf(draft.activePlayer)
-  const attacker = findCreature(draft.players[draft.activePlayer], attackerUid)!
-  const amount = attacker.card.attack ?? 0
-  attacker.hasAttackedThisTurn = true
+  // Declaring the attack uses it up, even if a trap stops it.
+  findCreature(draft.players[draft.activePlayer], attackerUid)!.hasAttackedThisTurn = true
 
-  if (target.kind === 'player') {
-    damagePlayer(draft, defenderIndex, amount)
-  } else {
-    const defender = draft.players[defenderIndex]
-    damageCreature(draft, findCreature(defender, target.uid)!, amount)
-    resolveDeaths(draft)
-  }
+  // The defender's onEnemyAttack traps get a chance before any damage.
+  if (offerTraps(draft, 'onEnemyAttack', attackerUid, { attackerUid, target })) return success(draft)
+  finishAttack(draft, attackerUid, target)
   return success(draft)
 }
 
 // ---------- Cast a spell ----------
 
 export function validateCastSpell(state: MatchState, cardUid: number): EngineError | null {
-  const over = gameOverError(state)
+  const over = busyError(state)
   if (over) return over
 
   const player = state.players[state.activePlayer]
@@ -295,10 +355,76 @@ export function castSpell(state: MatchState, cardUid: number): ActionResult {
   return success(draft)
 }
 
+// ---------- Traps ----------
+
+export function validateSetTrap(state: MatchState, cardUid: number): EngineError | null {
+  const over = busyError(state)
+  if (over) return over
+
+  const player = state.players[state.activePlayer]
+  const instance = player.hand.find((c) => c.uid === cardUid)
+  if (!instance) return error('CARD_NOT_IN_HAND', `Card ${cardUid} is not in your hand.`)
+
+  const { card } = instance
+  if (card.type !== 'trap') return error('NOT_A_TRAP', `${card.name} is not a trap.`)
+  if (availableMana(player) < card.cost) {
+    return error('NOT_ENOUGH_MANA', `${card.name} costs ${card.cost} mana but you have ${availableMana(player)}.`)
+  }
+  if (player.traps.length >= state.settings.maxTraps) {
+    return error('TRAP_SLOTS_FULL', `All ${state.settings.maxTraps} trap slots are full.`)
+  }
+  return null
+}
+
+/** Set a trap: pay its cost and place it face down in a free trap slot. It is armed from the next turn. */
+export function setTrap(state: MatchState, cardUid: number): ActionResult {
+  const err = validateSetTrap(state, cardUid)
+  if (err) return fail(err)
+
+  const draft = startDraft(state)
+  const player = draft.players[draft.activePlayer]
+  const handIndex = player.hand.findIndex((c) => c.uid === cardUid)
+  const [instance] = player.hand.splice(handIndex, 1)
+
+  spendMana(player, instance.card.cost)
+  player.traps.push({ ...instance, setOnTurn: draft.turn })
+  return success(draft)
+}
+
+export function validateRespondToTrap(state: MatchState, trapUid: number | null): EngineError | null {
+  const pending = state.pendingTrap
+  if (!pending) return error('NO_TRAP_CHOICE', 'There is no trap choice to answer.')
+  if (trapUid !== null && !pending.trapUids.includes(trapUid)) {
+    return error('TRAP_NOT_MATCHING', `Trap ${trapUid} cannot fire now.`)
+  }
+  return null
+}
+
+/**
+ * The defender answers a trap choice: fire one matching trap, or none (null).
+ * Unused traps stay face down. A paused attack then finishes, unless the trap
+ * cancelled it or the match ended.
+ */
+export function respondToTrap(state: MatchState, trapUid: number | null): ActionResult {
+  const err = validateRespondToTrap(state, trapUid)
+  if (err) return fail(err)
+
+  const draft = startDraft(state)
+  const pending = draft.pendingTrap!
+  draft.pendingTrap = null
+
+  let cancelled = false
+  if (trapUid !== null) {
+    cancelled = fireTrap(draft, pending.defender, trapUid, pending.trigger, pending.triggeringUid).cancelled
+  }
+  if (pending.attack && !cancelled) finishAttack(draft, pending.attack.attackerUid, pending.attack.target)
+  return success(draft)
+}
+
 // ---------- End turn ----------
 
 export function endTurn(state: MatchState): ActionResult {
-  const over = gameOverError(state)
+  const over = busyError(state)
   if (over) return fail(over)
 
   const draft = startDraft(state)
@@ -322,6 +448,10 @@ export function applyAction(state: MatchState, action: Action): ActionResult {
       return attack(state, action.attackerUid, action.target)
     case 'castSpell':
       return castSpell(state, action.cardUid)
+    case 'setTrap':
+      return setTrap(state, action.cardUid)
+    case 'respondToTrap':
+      return respondToTrap(state, action.trapUid)
     case 'endTurn':
       return endTurn(state)
   }

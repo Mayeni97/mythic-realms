@@ -36,8 +36,9 @@ const ART_STATUSES: readonly ArtStatus[] = ['placeholder', 'approved']
 /** Milestone C allows only these keywords. More are unlocked in later milestones. */
 const ALLOWED_KEYWORDS: readonly Keyword[] = ['Charge', 'Flying', 'Guard']
 
-const TRIGGERS: readonly EffectTrigger[] = ['onSummon', 'onDeath', 'startOfTurn', 'onCast']
-const ACTIONS: readonly EffectAction[] = ['dealDamage', 'heal', 'drawCards', 'restoreDefense']
+const TRIGGERS: readonly EffectTrigger[] = ['onSummon', 'onDeath', 'startOfTurn', 'onCast', 'onEnemyAttack', 'onEnemySummon']
+const TRAP_TRIGGERS: readonly EffectTrigger[] = ['onEnemyAttack', 'onEnemySummon']
+const ACTIONS: readonly EffectAction[] = ['dealDamage', 'heal', 'drawCards', 'restoreDefense', 'cancelAttack']
 const TARGETS: readonly EffectTarget[] = [
   'self',
   'enemyPlayer',
@@ -45,31 +46,38 @@ const TARGETS: readonly EffectTarget[] = [
   'randomEnemyCreature',
   'allEnemyCreatures',
   'allFriendlyCreatures',
+  'triggeringCreature',
 ]
 const PLAYER_TARGETS: readonly EffectTarget[] = ['enemyPlayer', 'ownerPlayer']
 const ALL_CREATURE_TARGETS: readonly EffectTarget[] = ['allEnemyCreatures', 'allFriendlyCreatures']
 
+/** Stopping an attack is worth this many budget points, whatever the amount. */
+export const CANCEL_ATTACK_COST = 3
+
 /**
  * Budget points one effect costs:
- *   - each point of damage, heal or restore costs 1, and each card drawn costs 2,
+ *   - each point of damage, heal or restore costs 1, each card drawn costs 2,
+ *     and cancelling an attack costs CANCEL_ATTACK_COST,
  *   - doubled if it hits all enemy or all friendly creatures,
  *   - doubled if it fires at the start of every turn.
  */
 export function effectCost(effect: CardEffect): number {
-  let cost = effect.action === 'drawCards' ? effect.amount * 2 : effect.amount
+  let cost = effect.amount
+  if (effect.action === 'drawCards') cost = effect.amount * 2
+  if (effect.action === 'cancelAttack') cost = CANCEL_ATTACK_COST
   if (ALL_CREATURE_TARGETS.includes(effect.target)) cost *= 2
   if (effect.trigger === 'startOfTurn') cost *= 2
   return cost
 }
 
-/** Spells leave no body on the board, so they get this much extra budget. */
+/** Spells and traps leave no body on the board, so they get this much extra budget. */
 export const SPELL_BUDGET_BONUS = 1
 
 /** The highest power a card may have, or undefined if no budget is defined for its cost. */
 export function budgetFor(card: Pick<Card, 'type' | 'cost'>): number | undefined {
   const budget = POWER_BUDGETS[card.cost]
   if (budget === undefined) return undefined
-  return card.type === 'spell' ? budget + SPELL_BUDGET_BONUS : budget
+  return card.type === 'spell' || card.type === 'trap' ? budget + SPELL_BUDGET_BONUS : budget
 }
 
 /**
@@ -114,6 +122,22 @@ function checkEffect(value: unknown): string[] {
   if (effect.action === 'restoreDefense' && isOneOf(effect.target, PLAYER_TARGETS)) {
     problems.push('"restoreDefense" must target creatures, since players have no defense')
   }
+  if (effect.action === 'cancelAttack') {
+    if (effect.trigger !== 'onEnemyAttack') problems.push('"cancelAttack" needs the "onEnemyAttack" trigger')
+    if (effect.target !== 'triggeringCreature') problems.push('"cancelAttack" must target "triggeringCreature"')
+    if (effect.amount !== 1) problems.push('"cancelAttack" must have an amount of 1')
+  }
+  return problems
+}
+
+/** Problems for a creature or spell that uses something only traps may use. */
+function trapOnlyProblems(effects: RawCard[]): string[] {
+  const problems: string[] = []
+  if (effects.some((e) => isOneOf(e.trigger, TRAP_TRIGGERS))) {
+    problems.push('only traps can use the "onEnemyAttack" and "onEnemySummon" triggers')
+  }
+  if (effects.some((e) => e.target === 'triggeringCreature')) problems.push('only traps can target "triggeringCreature"')
+  if (effects.some((e) => e.action === 'cancelAttack')) problems.push('only traps can use "cancelAttack"')
   return problems
 }
 
@@ -179,6 +203,18 @@ function checkCard(raw: RawCard): string[] {
     if (allEffects.length === 0) problems.push('spells need at least one effect')
     if (effects.some((e) => e.trigger !== 'onCast')) problems.push('spell effects must use the "onCast" trigger')
     if (effects.some((e) => e.target === 'self')) problems.push('spells cannot target "self", since they leave no body')
+  } else if (raw.type === 'trap') {
+    // Traps have no body either, and all their effects share one trap trigger: they fire once.
+    for (const field of ['hp', 'attack', 'defense']) {
+      if (raw[field] !== undefined) problems.push(`traps have no "${field}"`)
+    }
+    if (allEffects.length === 0) problems.push('traps need at least one effect')
+    if (effects.some((e) => !isOneOf(e.trigger, TRAP_TRIGGERS))) {
+      problems.push('trap effects must use the "onEnemyAttack" or "onEnemySummon" trigger')
+    } else if (new Set(effects.map((e) => e.trigger)).size > 1) {
+      problems.push('all of a trap\'s effects must use the same trigger')
+    }
+    if (effects.some((e) => e.target === 'self')) problems.push('traps cannot target "self", since they leave no body')
   } else {
     // Other card types may leave stats out, but any stat that is present must be valid.
     for (const field of ['hp', 'attack', 'defense']) {
@@ -188,8 +224,12 @@ function checkCard(raw: RawCard): string[] {
     }
   }
 
-  // Creatures and spells must fit the power budget for their cost (spells get a bonus point).
-  if ((raw.type === 'creature' || raw.type === 'spell') && statsOk && effectsOk && isWholeNumber(raw.cost)) {
+  // Trap triggers, triggeringCreature and cancelAttack belong to traps alone, whatever the other type.
+  if (raw.type !== 'trap') problems.push(...trapOnlyProblems(effects))
+
+  // Creatures, spells and traps must fit the power budget for their cost (spells and traps get a bonus point).
+  const budgeted = raw.type === 'creature' || raw.type === 'spell' || raw.type === 'trap'
+  if (budgeted && statsOk && effectsOk && isWholeNumber(raw.cost)) {
     const card = raw as unknown as Card
     const budget = budgetFor(card)
     const power = powerOf(card)
