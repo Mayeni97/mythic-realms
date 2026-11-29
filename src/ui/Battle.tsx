@@ -77,6 +77,8 @@ export function Battle({ initialState, cpuDelayMs = CPU_DELAY_MS }: BattleProps)
   const [guideOpen, setGuideOpen] = useState(() => !hasSeenGuide())
   const closeGuide = useCallback(() => setGuideOpen(false), [])
   const endTurnRef = useRef<HTMLButtonElement>(null)
+  const guideButtonRef = useRef<HTMLButtonElement>(null)
+  const guideWasOpen = useRef(false)
   const wasLocked = useRef(false)
 
   const gameOver = state.winner !== null
@@ -88,6 +90,13 @@ export function Battle({ initialState, cpuDelayMs = CPU_DELAY_MS }: BattleProps)
   useEffect(() => {
     if (guideOpen) markGuideSeen()
   }, [guideOpen])
+
+  // Closing the guide while the board stays locked (the CPU's turn): the effect
+  // below can't move focus to End turn, so put it back on the How to play button.
+  useEffect(() => {
+    if (guideWasOpen.current && !guideOpen && locked) guideButtonRef.current?.focus()
+    guideWasOpen.current = guideOpen
+  }, [guideOpen, locked])
 
   // When the board unlocks (your turn again, or Play again), move focus back to End turn.
   useEffect(() => {
@@ -303,6 +312,7 @@ export function Battle({ initialState, cpuDelayMs = CPU_DELAY_MS }: BattleProps)
       <button
         type="button"
         className="guide-button"
+        ref={guideButtonRef}
         inert={guideOpen || gameOver}
         onClick={() => setGuideOpen(true)}
       >
