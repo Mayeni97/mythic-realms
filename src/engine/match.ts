@@ -60,6 +60,7 @@ export function createMatch(
     firstPlayer: 0,
     phase: 'main',
     players: [createPlayer(shuffledA.result, settings), createPlayer(shuffledB.result, settings)],
+    seed: seed >>> 0,
     rngState: shuffledB.state,
     winner: null,
     settings,

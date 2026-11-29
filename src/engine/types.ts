@@ -116,6 +116,8 @@ export interface MatchState {
   firstPlayer: PlayerIndex
   phase: Phase
   players: [PlayerState, PlayerState]
+  /** The seed the match started from. Starting a new match with it replays the same deal. */
+  seed: number
   /** Current state of the seeded random number generator. */
   rngState: number
   winner: PlayerIndex | null

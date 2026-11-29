@@ -137,6 +137,16 @@
   color: #b9b0d6;
 }
 
+/* Small, faint seed in the bottom-right corner; clicks pass through it. */
+.seed-label {
+  position: fixed;
+  right: 8px;
+  bottom: 6px;
+  font-size: 11px;
+  color: #6f6789;
+  pointer-events: none;
+}
+
 .message-bar {
   min-height: 1.4em;
   text-align: center;
