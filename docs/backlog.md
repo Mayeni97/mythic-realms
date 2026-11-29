@@ -14,6 +14,8 @@ Ideas to look at once the rudimentary product works (after E1 and E2). Not sched
 ## Testing
 - [ ] Watch mode: CPU plays CPU on screen, for testing and balance checks.
 
+- [ ] Balance simulation: npm run simulate plays 1,000 seeded CPU vs CPU matches and reports first and second player win rates, game length, win rate per card, how often each effect fires, and any match hitting a 100 turn limit. Run once the basic building blocks are done.
+
 ## Done
 - [x] New random seed for every match, with the seed shown in a corner for replays.
 
