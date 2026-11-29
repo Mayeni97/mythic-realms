@@ -3,7 +3,7 @@
 // move goes through applyAction, and the CPU's moves come from playCpuAction.
 // Engine errors are shown as a short message.
 
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   applyAction,
   evolveCost,
@@ -16,7 +16,9 @@ import {
 } from '../engine'
 import type { CardHighlight } from './Card'
 import { describeCpuMove } from './cpuLog'
+import { hasSeenGuide, markGuideSeen } from './guideStorage'
 import { Hand } from './Hand'
+import { HowToPlay } from './HowToPlay'
 import { newBattle, randomSeed, seedFromAddress } from './matchSetup'
 import { PlayerSide } from './PlayerSide'
 import { TurnBar } from './TurnBar'
@@ -71,13 +73,21 @@ export function Battle({ initialState, cpuDelayMs = CPU_DELAY_MS }: BattleProps)
   const [evolveCardUid, setEvolveCardUid] = useState<number | null>(null)
   const [message, setMessage] = useState<string | null>(null)
   const [cpuLog, setCpuLog] = useState<string>('')
+  /** The How to Play guide opens by itself on the first visit only. */
+  const [guideOpen, setGuideOpen] = useState(() => !hasSeenGuide())
+  const closeGuide = useCallback(() => setGuideOpen(false), [])
   const endTurnRef = useRef<HTMLButtonElement>(null)
   const wasLocked = useRef(false)
 
   const gameOver = state.winner !== null
   const cpuTurn = state.activePlayer === CPU && !gameOver
-  /** The board is locked during the CPU's turn and under the victory popup. */
-  const locked = gameOver || cpuTurn
+  /** The board is locked during the CPU's turn and under the victory and How to Play popups. */
+  const locked = gameOver || cpuTurn || guideOpen
+
+  // Once the guide has been shown, don't open it by itself again.
+  useEffect(() => {
+    if (guideOpen) markGuideSeen()
+  }, [guideOpen])
 
   // When the board unlocks (your turn again, or Play again), move focus back to End turn.
   useEffect(() => {
@@ -86,9 +96,10 @@ export function Battle({ initialState, cpuDelayMs = CPU_DELAY_MS }: BattleProps)
   }, [locked])
 
   // CPU turn: make one move after a short pause. The new state re-runs this
-  // effect, so the CPU keeps going until it ends its turn.
+  // effect, so the CPU keeps going until it ends its turn. It pauses while the
+  // How to Play guide is open, so no moves happen behind the popup.
   useEffect(() => {
-    if (!cpuTurn) return
+    if (!cpuTurn || guideOpen) return
     const timer = setTimeout(() => {
       const move = playCpuAction(state)
       if (!move) return // match over: nothing to play
@@ -104,7 +115,7 @@ export function Battle({ initialState, cpuDelayMs = CPU_DELAY_MS }: BattleProps)
       if (fallback.ok) setState(fallback.state)
     }, cpuDelayMs)
     return () => clearTimeout(timer)
-  }, [state, cpuTurn, cpuDelayMs])
+  }, [state, cpuTurn, guideOpen, cpuDelayMs])
 
   // Only the player's own options are highlighted; nothing is during the CPU's turn.
   const legal = cpuTurn ? [] : getLegalActions(state)
@@ -287,6 +298,18 @@ export function Battle({ initialState, cpuDelayMs = CPU_DELAY_MS }: BattleProps)
       <div className="seed-label" aria-label="Match seed">
         Seed {state.seed}
       </div>
+
+      {/* Works on either player's turn, but not under a popup. */}
+      <button
+        type="button"
+        className="guide-button"
+        inert={guideOpen || gameOver}
+        onClick={() => setGuideOpen(true)}
+      >
+        How to play
+      </button>
+
+      {guideOpen && <HowToPlay onClose={closeGuide} />}
 
       {state.winner !== null && <VictoryScreen winnerLabel={PLAYER_LABELS[state.winner]} onPlayAgain={playAgain} />}
     </main>
