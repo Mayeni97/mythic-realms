@@ -153,6 +153,24 @@
   color: #ff9a8a;
 }
 
+/* Extra choice under the message, for example "Play at full cost" for an evolve card. */
+.choice-bar {
+  text-align: center;
+}
+.choice-bar button {
+  font: inherit;
+  padding: 4px 12px;
+  border-radius: 6px;
+  border: none;
+  background: #8a4fe0;
+  color: #fff;
+  cursor: pointer;
+}
+.choice-bar button:focus-visible {
+  outline: 3px solid #ffd24a;
+  outline-offset: 2px;
+}
+
 .hand {
   display: flex;
   justify-content: center;
@@ -190,6 +208,9 @@
 .card.highlight-selected {
   box-shadow: 0 0 0 3px #ffd24a;
 }
+.card.highlight-evolve {
+  box-shadow: 0 0 0 3px #b77cff;
+}
 .highlight-target {
   box-shadow: 0 0 0 3px #ff5a5a;
   cursor: pointer;
@@ -220,6 +241,11 @@
   place-items: center;
   background: #2f5fd9;
   color: #fff;
+}
+/* Evolve price: purple, to match the glow on the creature it would evolve. */
+.card-cost.discounted {
+  background: #8a4fe0;
+  box-shadow: 0 0 0 2px #b77cff;
 }
 
 .card-stats {

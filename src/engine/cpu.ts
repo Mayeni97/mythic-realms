@@ -1,8 +1,9 @@
 // A simple CPU opponent. It only ever picks from getLegalActions, in this order:
-//   1. Summon the most expensive creature it can afford.
-//   2. Attack with the next creature that can: hit an enemy creature this one
+//   1. Evolve a creature on its board, into the most expensive evolved card it can afford.
+//   2. Summon the most expensive creature it can afford.
+//   3. Attack with the next creature that can: hit an enemy creature this one
 //      blow would destroy, otherwise the enemy player.
-//   3. End the turn.
+//   4. End the turn.
 // Once the match is over there is no legal move, so it returns null instead.
 // Ties are broken with the match's seeded random generator, so the same seed
 // always plays the same game.
@@ -26,6 +27,7 @@ export interface CpuMove {
   result: ActionResult
 }
 
+type EvolveAction = Extract<Action, { type: 'evolve' }>
 type SummonAction = Extract<Action, { type: 'summon' }>
 type AttackAction = Extract<Action, { type: 'attack' }>
 
@@ -34,6 +36,15 @@ function pickOne<T>(items: readonly T[], rngState: number): { item: T; rngState:
   if (items.length === 1) return { item: items[0], rngState }
   const pick = nextInt(rngState, items.length)
   return { item: items[pick.value], rngState: pick.state }
+}
+
+/** Evolve into the most expensive evolved card it can afford; ties broken with the seeded generator. */
+function chooseEvolve(state: MatchState, evolves: EvolveAction[], rngState: number): CpuChoice {
+  const hand = state.players[state.activePlayer].hand
+  const costOf = (a: EvolveAction) => hand.find((c) => c.uid === a.cardUid)?.card.cost ?? 0
+  const highest = Math.max(...evolves.map(costOf))
+  const { item, rngState: next } = pickOne(evolves.filter((a) => costOf(a) === highest), rngState)
+  return { action: item, rngState: next }
 }
 
 function chooseSummon(state: MatchState, summons: SummonAction[], rngState: number): CpuChoice {
@@ -84,6 +95,9 @@ function chooseAttack(state: MatchState, attacks: AttackAction[], rngState: numb
 export function chooseAction(state: MatchState): CpuChoice | null {
   const legal = getLegalActions(state)
   if (legal.length === 0) return null
+
+  const evolves = legal.filter((a): a is EvolveAction => a.type === 'evolve')
+  if (evolves.length > 0) return chooseEvolve(state, evolves, state.rngState)
 
   const summons = legal.filter((a): a is SummonAction => a.type === 'summon')
   if (summons.length > 0) return chooseSummon(state, summons, state.rngState)

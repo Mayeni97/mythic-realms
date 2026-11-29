@@ -1,4 +1,4 @@
-import { validateAttack, validateSummon } from './actions'
+import { validateAttack, validateEvolve, validateSummon } from './actions'
 import { opponentOf } from './turn'
 import type { Action, AttackTarget, MatchState } from './types'
 
@@ -6,6 +6,16 @@ function summonActions(state: MatchState): Action[] {
   return state.players[state.activePlayer].hand
     .filter((c) => validateSummon(state, c.uid) === null)
     .map((c) => ({ type: 'summon', cardUid: c.uid }))
+}
+
+/** One evolve action for each evolved card in hand and each matching earlier form on the board. */
+function evolveActions(state: MatchState): Action[] {
+  const player = state.players[state.activePlayer]
+  return player.hand.flatMap((instance) =>
+    player.creatures
+      .filter((target) => validateEvolve(state, instance.uid, target.uid) === null)
+      .map((target): Action => ({ type: 'evolve', cardUid: instance.uid, targetUid: target.uid })),
+  )
 }
 
 function attackTargets(state: MatchState): AttackTarget[] {
@@ -25,5 +35,5 @@ function attackActions(state: MatchState): Action[] {
 /** Every legal move for the active player. Empty once the match is over. */
 export function getLegalActions(state: MatchState): Action[] {
   if (state.phase === 'gameOver') return []
-  return [...summonActions(state), ...attackActions(state), { type: 'endTurn' }]
+  return [...evolveActions(state), ...summonActions(state), ...attackActions(state), { type: 'endTurn' }]
 }

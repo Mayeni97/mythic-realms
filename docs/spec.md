@@ -68,7 +68,7 @@ Mixed element decks are allowed. Fire and Water cards can combine into new fusio
 
 Types: creature, spell, trap, equipment, environment, and fusion or evolution results. Rarities: Common, Uncommon, Rare, Legendary, Mythic. Rarity does not exempt a card from balance limits.
 
-Evolution: Young Fire Drake, then Fire Drake, then Elder Fire Drake; select lines may extend to Grandmaster Fire Drake. Upgrades usually cost mana. Evolved cards may also be cast directly at full cost. Equipment stays attached through evolution where compatible.
+Evolution: Young Fire Drake, then Fire Drake, then Elder Fire Drake; select lines may extend to Grandmaster Fire Drake. Upgrades usually cost mana. Evolution cost (Decided): an evolved card can be played straight from hand at its full cost. If its earlier form is already on the board, evolving it costs only the difference (for example Young Fire Drake, cost 2, evolves into Fire Drake, cost 4, for 2 mana). Three stage lines work the same way at each step, so evolving is always the efficient choice and no evolved card is stuck in hand. Equipment stays attached through evolution where compatible.
 
 Fusion: Fire Drake + Water Drake = Storm Drake. Requires the matching fusion result card to be available; both materials go to the graveyard. Fusion results should have tradeoffs, not always strictly better stats.
 
@@ -238,6 +238,13 @@ Battle screen: CPU side on top, player side on the bottom, mirrored. Each side s
 
 Graveyard viewer: when a revive card is played, animate the graveyard cards fanning out. The revive card decides whether the player takes the top card or chooses specific cards.
 
+### Git Workflow
+
+- Public GitHub repo: mythic-realms (free GitHub Pages and free CodeRabbit reviews).
+- One branch per milestone, for example milestone-b-engine. Never push straight to main after Milestone A.
+- Open a pull request for each branch. CodeRabbit reviews it automatically; fix its comments, then merge.
+- Never commit API keys or passwords. Keep them in a .env file listed in .gitignore.
+
 ### Build Order
 
 1. Milestone A: project setup, folder structure, README, push to GitHub.
@@ -254,3 +261,15 @@ Graveyard viewer: when a revive card is played, animate the graveyard cards fann
 - The engine has passing tests for mana, drawing, summoning sickness, buffer damage, creature death and victory.
 - The same seed always produces the same match.
 - The game deploys to GitHub Pages and runs from its link.
+
+## 17. Ideas Backlog
+
+Ideas to build after the core game works (after Milestone D2). Not yet scheduled.
+
+- [ ] Choose which slot a creature goes in, instead of the first empty slot.
+- [ ] On screen how to play instructions for new players.
+- [ ] New random seed for every match and on Play again, with the seed shown small in a corner so a match can be replayed to find bugs.
+  - [ ] A small avatar image for each player, placed next to their HP panel. Avatars can come from the same art pipeline as the cards.
+    - [ ] Watch mode: CPU plays CPU on screen, with pauses between moves, for testing and balance checks.
+
+Note: the evolution cost rule (pay the difference when evolving, full cost otherwise) is decided and lives in section 7.
