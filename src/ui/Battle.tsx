@@ -120,6 +120,8 @@ export function Battle({ initialState, cpuDelayMs = CPU_DELAY_MS }: BattleProps)
   for (const a of legal) {
     if (a.type === 'evolve') evolveTargets.set(a.cardUid, [...(evolveTargets.get(a.cardUid) ?? []), a.targetUid])
   }
+  /** Cards that can be summoned at full cost right now, before evolve cards are added below. */
+  const summonableUids = new Set(playableUids)
   for (const uid of evolveTargets.keys()) playableUids.add(uid)
   const evolveCosts = new Map<number, number>()
   const human = state.players[HUMAN]
@@ -151,24 +153,36 @@ export function Battle({ initialState, cpuDelayMs = CPU_DELAY_MS }: BattleProps)
   }
 
   /**
-   * A hand card was clicked. If it can evolve exactly one creature, evolve it.
-   * If it can evolve several, select it and wait for the player to click one.
-   * Otherwise summon it (the engine explains why if that isn't allowed).
+   * A hand card was clicked.
+   * - It can't evolve anything: summon it (the engine explains why if that isn't allowed).
+   * - It can evolve exactly one creature and can't be summoned at full cost: evolve it.
+   * - Otherwise the player has a choice: select the card and wait. Clicking a purple
+   *   creature evolves it, the "Play at full cost" button summons it, and clicking
+   *   the card again cancels.
    */
   function handleHandClick(cardUid: number) {
     if (locked) return
     const targets = evolveTargets.get(cardUid) ?? []
-    if (targets.length === 1) {
+    if (targets.length === 0) {
+      run({ type: 'summon', cardUid })
+    } else if (targets.length === 1 && !summonableUids.has(cardUid)) {
       run({ type: 'evolve', cardUid, targetUid: targets[0] })
-    } else if (targets.length > 1) {
+    } else {
       const selecting = evolveCardUid !== cardUid
       setEvolveCardUid(selecting ? cardUid : null)
       setAttackerUid(null)
-      setMessage(selecting ? 'Choose a creature to evolve.' : null)
-    } else {
-      run({ type: 'summon', cardUid })
+      const prompt = summonableUids.has(cardUid)
+        ? 'Choose a creature to evolve, or play it at full cost.'
+        : 'Choose a creature to evolve.'
+      setMessage(selecting ? prompt : null)
     }
   }
+
+  /** The selected evolve card, if it may also be summoned at full cost (shows the button). */
+  const fullCostCard =
+    evolveCardUid !== null && summonableUids.has(evolveCardUid)
+      ? human.hand.find((c) => c.uid === evolveCardUid)
+      : undefined
 
   function handleCreatureClick(owner: PlayerIndex, uid: number) {
     if (locked) return
@@ -251,6 +265,14 @@ export function Battle({ initialState, cpuDelayMs = CPU_DELAY_MS }: BattleProps)
         <div className="message-bar" role="status">
           {message}
         </div>
+
+        {fullCostCard && (
+          <div className="choice-bar">
+            <button type="button" onClick={() => run({ type: 'summon', cardUid: fullCostCard.uid })}>
+              Play at full cost ({fullCostCard.card.cost})
+            </button>
+          </div>
+        )}
 
         <Hand
           cards={state.players[HUMAN].hand}

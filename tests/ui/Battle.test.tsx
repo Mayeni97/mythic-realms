@@ -266,6 +266,46 @@ describe('Battle evolve', () => {
     expect(boardCreatures(container).map((el) => el.getAttribute('aria-label'))).toEqual([young.name, drake.name])
   })
 
+  it('lets the player choose between evolving and playing at full cost', () => {
+    const state = setup(1)
+    state.players[0].mana = 4 // enough for the full cost too
+    const { container } = render(<Battle initialState={state} />)
+
+    fireEvent.click(drakeInHand())
+    expect(screen.getByRole('status').textContent).toBe('Choose a creature to evolve, or play it at full cost.')
+    expect(boardCreatures(container)).toHaveLength(1) // nothing happened yet
+
+    fireEvent.click(screen.getByRole('button', { name: 'Play at full cost (4)' }))
+
+    expect(boardCreatures(container).map((el) => el.getAttribute('aria-label'))).toEqual([young.name, drake.name])
+    expect(screen.getByLabelText('Player stats').textContent).toContain('Mana 0')
+    expect(screen.queryByRole('button', { name: /Play at full cost/ })).toBeNull()
+  })
+
+  it('still evolves for the difference after choosing, when full cost is also possible', () => {
+    const state = setup(1)
+    state.players[0].mana = 4
+    const { container } = render(<Battle initialState={state} />)
+
+    fireEvent.click(drakeInHand())
+    fireEvent.click(boardCreatures(container)[0])
+
+    expect(boardCreatures(container).map((el) => el.getAttribute('aria-label'))).toEqual([drake.name])
+    expect(screen.getByLabelText('Player stats').textContent).toContain('Mana 2')
+  })
+
+  it('evolves with one click when the board is full, so full cost is not possible', () => {
+    const state = setup(1)
+    state.players[0].mana = 4
+    for (let i = 0; i < 4; i++) placeCreature(state, 0, getCard('fire-ember-imp'))
+    const { container } = render(<Battle initialState={state} />)
+
+    fireEvent.click(drakeInHand())
+
+    expect(boardCreatures(container)[0].getAttribute('aria-label')).toBe(drake.name)
+    expect(screen.queryByRole('button', { name: /Play at full cost/ })).toBeNull()
+  })
+
   it('logs when the CPU evolves a creature', async () => {
     const state = newBattle()
     state.players[0].hand = []

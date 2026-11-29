@@ -153,6 +153,24 @@
   color: #ff9a8a;
 }
 
+/* Extra choice under the message, for example "Play at full cost" for an evolve card. */
+.choice-bar {
+  text-align: center;
+}
+.choice-bar button {
+  font: inherit;
+  padding: 4px 12px;
+  border-radius: 6px;
+  border: none;
+  background: #8a4fe0;
+  color: #fff;
+  cursor: pointer;
+}
+.choice-bar button:focus-visible {
+  outline: 3px solid #ffd24a;
+  outline-offset: 2px;
+}
+
 .hand {
   display: flex;
   justify-content: center;
