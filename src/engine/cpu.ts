@@ -176,21 +176,28 @@ function chooseEquip(state: MatchState, equips: EquipAction[], rngState: number)
 }
 
 /**
- * Fire the first matching trap that would cancel the attack or destroy the
- * creature that set it off. Each trap is tried on the engine (which returns a
- * copy). Otherwise choose none.
+ * Fire the first matching trap that does its job, otherwise choose none. Each
+ * trap is tried on the engine (which returns a copy).
+ *   - Attack traps: fire if the attack would be stopped. It is stopped when the
+ *     trap cancels it, or when no creature is left that is still the body that
+ *     declared it (destroyed, or destroyed and revived fresh): the same rule
+ *     finishAttack uses.
+ *   - Summon traps: fire if they would destroy the creature that was summoned.
  */
 function chooseTrapResponse(view: MatchState, pending: PendingTrap): Action {
   const enemy = opponentOf(pending.defender)
-  const onBoard = (state: MatchState) => state.players[enemy].creatures.some((c) => c.uid === pending.triggeringUid)
+  const creatureIn = (state: MatchState) => state.players[enemy].creatures.find((c) => c.uid === pending.triggeringUid)
   // Only a creature that is there now can be destroyed by the trap.
-  const aliveBefore = onBoard(view)
+  const aliveBefore = creatureIn(view) !== undefined
   for (const trapUid of pending.trapUids) {
     const result = applyAction(view, { type: 'respondToTrap', trapUid })
     if (!result.ok) continue
-    const cancelled = result.state.effectLog.some((e) => e.kind === 'effect' && e.action === 'cancelAttack')
-    const destroyed = aliveBefore && !onBoard(result.state)
-    if (cancelled || destroyed) return { type: 'respondToTrap', trapUid }
+    const after = creatureIn(result.state)
+    const works = pending.attack
+      ? result.state.effectLog.some((e) => e.kind === 'effect' && e.action === 'cancelAttack') ||
+        !after?.hasAttackedThisTurn
+      : aliveBefore && after === undefined
+    if (works) return { type: 'respondToTrap', trapUid }
   }
   return { type: 'respondToTrap', trapUid: null }
 }
