@@ -4,44 +4,23 @@
 // Writes reports/balance.md, and one JSON file per failed match to reports/failures/.
 // Exits with code 1 if any match broke an invariant, so CI turns red.
 //
-// --seed date uses today's UTC date as the starting seed (20261129 on 29 Nov 2026),
-// so the nightly run covers new matches each night and can still be replayed.
+// --seed date starts from today's own block of 1,000 seeds (261129000 on 29 Nov 2026),
+// so each nightly run plays new matches, and any of them can still be replayed.
+// The flags are read by src/sim/args.ts.
 
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { parseArgs } from '../src/sim/args'
 import { addResult, createSummary, renderReport } from '../src/sim/report'
 import { runMatch } from '../src/sim/runMatch'
-
-const DEFAULT_GAMES = 1000
-/** The fixed starting seed, used when --seed is left out (pull request runs). */
-const DEFAULT_SEED = 1
 
 const REPORTS_DIR = 'reports'
 const FAILURES_DIR = join(REPORTS_DIR, 'failures')
 
-/** Today's UTC date as a number, for example 20261129. */
-function dateSeed(now: Date): number {
-  return now.getUTCFullYear() * 10000 + (now.getUTCMonth() + 1) * 100 + now.getUTCDate()
-}
-
-function readFlag(args: string[], name: string): string | undefined {
-  const i = args.indexOf(name)
-  return i === -1 ? undefined : args[i + 1]
-}
-
-function wholeNumber(text: string, name: string): number {
-  if (!/^\d+$/.test(text)) throw new Error(`${name} must be a whole number, got "${text}"`)
-  return Number(text)
-}
-
 function main(): number {
-  const args = process.argv.slice(2)
   const now = new Date()
-  const gamesText = readFlag(args, '--games')
-  const seedText = readFlag(args, '--seed')
-  const games = gamesText === undefined ? DEFAULT_GAMES : wholeNumber(gamesText, '--games')
-  const startSeed =
-    seedText === undefined ? DEFAULT_SEED : seedText === 'date' ? dateSeed(now) : wholeNumber(seedText, '--seed')
+  // Any bad flag throws here, before old reports are touched.
+  const { games, startSeed } = parseArgs(process.argv.slice(2), now)
 
   // Start from a clean failures folder, so old failures are never mistaken for new ones.
   rmSync(FAILURES_DIR, { recursive: true, force: true })
