@@ -125,17 +125,15 @@ describe('pack session', () => {
   })
 
   it('refuses a discard that would leave too few cards for a 40 card deck', () => {
-    let blocked = 0
-    for (let seed = 1; seed <= 100; seed++) {
-      let s = createPackSession(seed, ['Fire', 'Water'])
-      while (!isOpeningDone(s) && discardBlocker(s) === null) s = discardPack(s)
-      if (!isOpeningDone(s) && discardsLeft(s) > 0) {
-        blocked++
-        expect(discardBlocker(s)).toMatch(/enough cards/)
-        expect(() => discardPack(s)).toThrow()
-      }
-    }
-    expect(blocked).toBeGreaterThan(0)
+    // Built by hand rather than found by seed: with the full card pool, real packs
+    // almost always hold enough cards. Each pack here is 15 copies of one card, and
+    // only 3 copies of a card count toward a deck, so all 5 packs give at most 15.
+    const real = createPackSession(1, ['Fire', 'Water'])
+    const s: PackSession = { ...real, packs: real.packs.map((pack) => Array<Card>(PACK_SIZE).fill(pack[0])) }
+    expect(usableCount(s.packs.flat())).toBeLessThan(DEFAULT_SETTINGS.deckSize)
+    expect(discardsLeft(s)).toBeGreaterThan(0)
+    expect(discardBlocker(s)).toMatch(/enough cards/)
+    expect(() => discardPack(s)).toThrow()
   })
 
   it('rebuilds a saved session from card ids, and rejects broken ones', () => {
