@@ -6,6 +6,7 @@ Ideas to look at once the basic building blocks are done (after Milestone F). No
 - [ ] Three stage evolution lines, for example Elder Fire Drake.
 - [ ] Card generator (later): suggests new cards within the power budget, the simulator scores them, and I approve the good ones before they are added.
 - Compact cards on the board: art plus HP, ATK and DEF only. Hovering or tapping a card fades in a large, see-through preview over the side of the board; it fades out when you move away.
+- [ ] Better opening hands: (1) a mulligan at match start, where each player may shuffle their hand back once and draw a fresh 7, with the CPU deciding the same way; (2) the random deck builder guarantees at least 8 cards costing 1 or 2, so turn 1 is rarely dead. Rerun the simulator afterwards, since this may change the first player win rate.
 
 ## Screen and UI
 - [ ] Battle screen v2 (reference: an arena style layout, in our own style):
@@ -18,6 +19,7 @@ Ideas to look at once the basic building blocks are done (after Milestone F). No
 - [ ] Choose which slot a creature goes in, instead of the first empty slot.
 - [ ] Match history panel: a scrollable list of every move and effect from both players, grouped by turn, newest at the bottom. Keep the full history in the match state instead of clearing the log each action.
 - [ ] Your own set traps show face up on your side with a small "Set" tag, instead of face down with a Peek button. CPU traps stay as card backs.
+
 
 ## Visuals
 - [ ] 2D polish first: card slide, flip, glow and hit animations (CSS or Framer Motion).
