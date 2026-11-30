@@ -37,3 +37,6 @@ pnpm-debug.log*
 __pycache__/
 *.pyc
 .venv/
+
+# --- Simulator output (npm run simulate) ---
+reports/
