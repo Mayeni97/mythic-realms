@@ -1,8 +1,12 @@
-// Random legal decks for the simulator. A legal deck has exactly
+// Random legal decks, used by both the battle screen and the simulator so both
+// players always get decks built the same fair way. A legal deck has exactly
 // settings.deckSize cards (40) from cards.json, with at most MAX_COPIES of any card.
 // The same seed always builds the same deck.
 
-import { DEFAULT_SETTINGS, STARTER_CARDS, nextRandom, type Card } from '../engine'
+import { STARTER_CARDS } from './cards'
+import { nextRandom } from './random'
+import { DEFAULT_SETTINGS } from './settings'
+import type { Card } from './types'
 
 /** The most copies of one card a simulator deck may hold. */
 export const MAX_COPIES = 3

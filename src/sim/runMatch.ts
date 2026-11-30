@@ -6,6 +6,7 @@ import {
   applyAction,
   createMatch,
   playCpuAction,
+  randomDeck,
   type Action,
   type Card,
   type EffectLogEntry,
@@ -13,7 +14,6 @@ import {
   type PlayerIndex,
   type Settings,
 } from '../engine'
-import { randomDeck } from './deck'
 import { MAX_TURNS, checkInvariants } from './invariants'
 
 /** One step of the match, as saved in a failure report. */

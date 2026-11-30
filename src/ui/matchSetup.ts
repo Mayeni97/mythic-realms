@@ -2,7 +2,7 @@
 // This only picks which cards go in each deck and which seed to use; every
 // rule lives in the engine.
 
-import { DEFAULT_SETTINGS, STARTER_CARDS, createMatch, type Card, type MatchState } from '../engine'
+import { createMatch, randomDeck, type MatchState } from '../engine'
 
 /** Fixed seed used when none is given, so tests always get the same match. */
 export const MATCH_SEED = 2026
@@ -27,16 +27,13 @@ export function seedFromAddress(search: string): number | null {
 }
 
 /**
- * Build a deck by walking through the starter cards in order, wrapping around
- * when the list runs out. `offset` picks the card to start from, so two decks
- * built with different offsets open with different cards.
+ * Start a new match. Both decks are random legal decks built from the seed,
+ * the same way the simulator builds them: the player's deck first, then the
+ * CPU's deck from where the random generator left off. So every card type can
+ * reach either player, and the same seed always gives the same two decks.
  */
-export function buildStarterDeck(offset: number, size = DEFAULT_SETTINGS.deckSize): Card[] {
-  return Array.from({ length: size }, (_, i) => STARTER_CARDS[(offset + i) % STARTER_CARDS.length])
-}
-
-/** Start a new match between two starter decks. */
 export function newBattle(seed = MATCH_SEED): MatchState {
-  const half = Math.floor(STARTER_CARDS.length / 2)
-  return createMatch(buildStarterDeck(0), buildStarterDeck(half), seed)
+  const player = randomDeck(seed >>> 0)
+  const cpu = randomDeck(player.rngState)
+  return createMatch(player.deck, cpu.deck, seed)
 }
