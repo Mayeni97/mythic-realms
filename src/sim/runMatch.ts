@@ -5,6 +5,7 @@
 
 import {
   applyAction,
+  chooseAction,
   createMatch,
   nextRandom,
   playCpuAction,
@@ -32,6 +33,8 @@ export interface LogEntry {
   effects: EffectLogEntry[]
   /** True for an illegal move the fuzz tester sent on purpose. Only logged when the engine mishandled it. */
   illegal?: true
+  /** True for the move that made the engine throw, so a crash report shows what was attempted. */
+  threw?: true
 }
 
 /** How many times each named thing fired, for example { "Fireball: dealDamage": 3 }. */
@@ -247,16 +250,47 @@ function playMatch({ seed, decks, settings, controllers, maxTurns, illegalMoves 
     return problem
   }
 
-  /** Choose and apply the next move for whoever must act. A thrown error is left for the caller to catch. */
+  /** Log the move that made the engine throw, so the saved crash log ends with it. */
+  const logThrown = (current: MatchState, player: PlayerIndex, action: Action): void => {
+    log.push({ turn: current.turn, player, action, effects: [], threw: true })
+  }
+
+  /** The CPU's move for this state, or null if choosing it throws too. Used only after a crash. */
+  const cpuChoiceAfterCrash = (current: MatchState): Action | null => {
+    try {
+      return chooseAction(current)?.action ?? null
+    } catch {
+      return null
+    }
+  }
+
+  /**
+   * Choose and apply the next move for whoever must act. If the engine throws,
+   * the attempted move is logged and the error is passed on for the caller to report.
+   */
   const nextStep = (current: MatchState, player: PlayerIndex): Step | string => {
     if (controllers[player] === 'cpu') {
-      const move = playCpuAction(current)
+      let move
+      try {
+        move = playCpuAction(current)
+      } catch (err) {
+        // playCpuAction chooses and applies in one call, so ask again which move it chose.
+        // Choosing is pure, so this gives the same move, unless choosing is what threw.
+        const action = cpuChoiceAfterCrash(current)
+        if (action) logThrown(current, player, action)
+        throw err
+      }
       return move ?? 'The CPU found no move, but the match is not over'
     }
     const move = chooseRandomAction(current, randomRng)
     if (!move) return 'The random player found no legal move, but the match is not over'
     randomRng = move.rngState
-    return { action: move.action, result: applyAction(current, move.action) }
+    try {
+      return { action: move.action, result: applyAction(current, move.action) }
+    } catch (err) {
+      logThrown(current, player, move.action)
+      throw err
+    }
   }
 
   try {
