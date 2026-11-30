@@ -1,4 +1,4 @@
-// Simple creatures used ONLY by the tests. Real cards go in src/data/cards.json (Milestone C).
+// Simple creatures used ONLY by the tests. Real cards go in the set files in src/data/sets/.
 
 import type { Card, CardEffect, Element, Keyword } from '../../src/engine'
 
@@ -18,6 +18,7 @@ interface CreatureStats {
 /** Build a test creature. Leave out keywords and effects for a plain creature. */
 export function testCreature(stats: CreatureStats): Card {
   return {
+    set: 'test',
     type: 'creature',
     rarity: 'Common',
     family: 'Test',

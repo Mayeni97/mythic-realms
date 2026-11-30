@@ -1,7 +1,7 @@
 // Core types for the Mythic Realms engine (spec section 16).
 // This file contains only types: it produces no JavaScript at runtime.
 
-// ---------- Card data (matches the cards.json format) ----------
+// ---------- Card data (matches the format of the set files in src/data/sets/) ----------
 
 export type CardType = 'creature' | 'spell' | 'trap' | 'equipment' | 'environment'
 export type Element = 'Fire' | 'Water' | 'Earth' | 'Wind' | 'Light' | 'Shadow'
@@ -82,6 +82,8 @@ export interface CardEffect {
 
 export interface Card {
   id: string
+  /** The card set it belongs to: the name of its file in src/data/sets/, for example "core". */
+  set: string
   name: string
   type: CardType
   cost: number

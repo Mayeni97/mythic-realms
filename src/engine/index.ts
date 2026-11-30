@@ -62,7 +62,9 @@ export { getLegalActions } from './legalActions'
 export { ENVIRONMENT_MIN_MATCHES, chooseAction, playCpuAction, type CpuChoice, type CpuMove } from './cpu'
 export {
   POWER_BUDGETS,
+  ALL_SETS,
   AURA_POINT_COST,
+  CORE_SET,
   CANCEL_ATTACK_COST,
   FUSION_BUDGET_BONUS,
   REVIVE_CHOOSE_COST,
@@ -70,10 +72,13 @@ export {
   SPELL_BUDGET_BONUS,
   STARTER_CARDS,
   budgetFor,
+  cardsInSets,
   effectCost,
   getCard,
   isFusion,
   powerOf,
+  setOrder,
   validateCards,
+  validateSets,
 } from './cards'
 export { MAX_EQUIPMENT, attackOf, auraBonus, isBoosted, maxDefenseOf, maxHpOf } from './stats'

@@ -4,7 +4,7 @@
 // a time, and each one is either kept or discarded for good. Whatever is kept
 // becomes the player's pool, which they build their deck from.
 
-import { STARTER_CARDS, getCard, isFusion } from './cards'
+import { STARTER_CARDS, cardsInSets, getCard, isFusion } from './cards'
 import { MAX_COPIES } from './deck'
 import { nextInt } from './random'
 import { DEFAULT_SETTINGS } from './settings'
@@ -127,9 +127,12 @@ export interface PackSession {
   decisions: PackDecision[]
 }
 
-/** Start opening packs: all packs are made now, from the seed. */
-export function createPackSession(seed: number, choice: ElementChoice): PackSession {
-  return { choice, packs: openPacks(seed >>> 0, choice).packs, decisions: [] }
+/**
+ * Start opening packs: all packs are made now, from the seed, using cards from
+ * the given sets (every set when none are given).
+ */
+export function createPackSession(seed: number, choice: ElementChoice, sets?: readonly string[]): PackSession {
+  return { choice, packs: openPacks(seed >>> 0, choice, cardsInSets(sets)).packs, decisions: [] }
 }
 
 /**

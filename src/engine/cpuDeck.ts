@@ -2,7 +2,7 @@
 // a player: it picks its elements from the seed, opens its packs, keeps every
 // one, and builds a 40 card deck from what it got.
 
-import { budgetFor, powerOf } from './cards'
+import { budgetFor, cardsInSets, powerOf } from './cards'
 import { MAX_COPIES, deckWarnings } from './deck'
 import { ALL_ELEMENTS, openPacks, type ElementChoice } from './pack'
 import { nextInt } from './random'
@@ -99,11 +99,15 @@ export function buildCpuDeck(pool: readonly Card[], size = DEFAULT_SETTINGS.deck
 
 /**
  * The CPU's whole pack step from a seed: choose elements, open the packs,
- * keep them all, and build a deck. Returns the next random state too.
+ * keep them all, and build a deck. Packs use cards from the given sets (every
+ * set when none are given). Returns the next random state too.
  */
-export function cpuPackDeck(rngState: number): { choice: ElementChoice; pool: Card[]; deck: Card[]; rngState: number } {
+export function cpuPackDeck(
+  rngState: number,
+  sets?: readonly string[],
+): { choice: ElementChoice; pool: Card[]; deck: Card[]; rngState: number } {
   const chosen = cpuChooseElements(rngState)
-  const opened = openPacks(chosen.rngState, chosen.choice)
+  const opened = openPacks(chosen.rngState, chosen.choice, cardsInSets(sets))
   const pool = opened.packs.flat()
   return { choice: chosen.choice, pool, deck: buildCpuDeck(pool), rngState: opened.rngState }
 }
