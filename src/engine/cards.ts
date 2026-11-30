@@ -17,7 +17,7 @@ import type {
 
 /**
  * Highest power (HP + attack + defense + effect cost) a creature may have at each mana cost (spec section 7).
- * Costs 1, 3, 6 and 8 come from the spec; 2, 4 and 5 are estimates between them.
+ * Costs 1, 3, 6 and 8 come from the spec; 2, 4, 5 and 7 are estimates between them.
  */
 export const POWER_BUDGETS: Readonly<Record<number, number>> = {
   1: 4,
@@ -26,6 +26,7 @@ export const POWER_BUDGETS: Readonly<Record<number, number>> = {
   4: 14,
   5: 18,
   6: 22,
+  7: 27,
   8: 32,
 }
 
@@ -91,14 +92,25 @@ export const AURA_POINT_COST = 2
 /** Spells and traps leave no body on the board, so they get this much extra budget. */
 export const SPELL_BUDGET_BONUS = 1
 
+/** A fusion card uses up two creatures to be played, so it gets this much extra budget. */
+export const FUSION_BUDGET_BONUS = 3
+
+/** A fusion card is a creature with two material card ids in fusionOf. */
+export function isFusion(card: { fusionOf?: readonly unknown[] }): boolean {
+  return (card.fusionOf?.length ?? 0) === 2
+}
+
 /**
  * The highest power a card may have, or undefined if no budget is defined for its cost.
- * Creatures and equipment use the table; spells and traps get SPELL_BUDGET_BONUS on top.
+ * Creatures and equipment use the table; spells and traps get SPELL_BUDGET_BONUS on top,
+ * and fusion cards get FUSION_BUDGET_BONUS on top (so a cost 7 fusion gets 27 + 3 = 30).
  */
-export function budgetFor(card: Pick<Card, 'type' | 'cost'>): number | undefined {
+export function budgetFor(card: Pick<Card, 'type' | 'cost'> & { fusionOf?: readonly unknown[] }): number | undefined {
   const budget = POWER_BUDGETS[card.cost]
   if (budget === undefined) return undefined
-  return card.type === 'spell' || card.type === 'trap' ? budget + SPELL_BUDGET_BONUS : budget
+  if (card.type === 'spell' || card.type === 'trap') return budget + SPELL_BUDGET_BONUS
+  if (card.type === 'creature' && isFusion(card)) return budget + FUSION_BUDGET_BONUS
+  return budget
 }
 
 /**
@@ -214,6 +226,9 @@ function checkCard(raw: RawCard): string[] {
     problems.push('"fusionOf" must be a list of card ids')
   } else if (raw.fusionOf.length !== 0 && raw.fusionOf.length !== 2) {
     problems.push('"fusionOf" must hold exactly two card ids, or be empty')
+  } else if (raw.fusionOf.length === 2) {
+    if (raw.type !== 'creature') problems.push('only creatures can be fusion cards')
+    if (isString(raw.evolvesFrom) && raw.evolvesFrom !== '') problems.push('a fusion card cannot also evolve from a card')
   }
 
   const allEffects: unknown[] = Array.isArray(raw.effects) ? raw.effects : []
@@ -329,6 +344,32 @@ function checkCard(raw: RawCard): string[] {
 }
 
 /**
+ * Problems with a fusion card's two materials: each must be a creature that is
+ * not a fusion card itself, and the two must have different elements.
+ * Materials that don't exist are reported separately.
+ */
+function fusionMaterialProblems(raw: RawCard, data: RawCard[]): string[] {
+  if (!Array.isArray(raw.fusionOf) || raw.fusionOf.length !== 2) return []
+  const label = `Card ${String(raw.id)}`
+  const problems: string[] = []
+  const materials = raw.fusionOf.map((id) => data.find((c) => typeof c === 'object' && c !== null && c.id === id))
+  for (const [index, material] of materials.entries()) {
+    if (!material) continue
+    const id = String(raw.fusionOf[index])
+    if (material.id === raw.id) problems.push(`${label}: cannot fuse from itself`)
+    else if (material.type !== 'creature') problems.push(`${label}: fusionOf "${id}" is not a creature`)
+    else if (Array.isArray(material.fusionOf) && material.fusionOf.length !== 0) {
+      problems.push(`${label}: fusionOf "${id}" is a fusion card itself`)
+    }
+  }
+  const [first, second] = materials
+  if (first && second && first.element === second.element) {
+    problems.push(`${label}: its two materials must have different elements`)
+  }
+  return problems
+}
+
+/**
  * Check a whole card list: each card on its own, then the links between cards
  * (no duplicate ids, every evolvesFrom and fusionOf points to a real card).
  * Returns the cards with their proper type, or throws listing every problem.
@@ -379,6 +420,7 @@ export function validateCards(data: unknown): Card[] {
           problems.push(`Card ${String(raw.id)}: fusionOf "${material}" is not a real card`)
         }
       }
+      problems.push(...fusionMaterialProblems(raw, data as RawCard[]))
     }
   }
 

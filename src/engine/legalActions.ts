@@ -1,8 +1,10 @@
 import {
+  fusionPairs,
   validateAttack,
   validateCastSpell,
   validateEquip,
   validateEvolve,
+  validateFuse,
   validatePlayEnvironment,
   validateSetTrap,
   validateSummon,
@@ -24,6 +26,16 @@ function evolveActions(state: MatchState): Action[] {
     player.creatures
       .filter((target) => validateEvolve(state, instance.uid, target.uid) === null)
       .map((target): Action => ({ type: 'evolve', cardUid: instance.uid, targetUid: target.uid })),
+  )
+}
+
+/** One fuse action for each fusion card in hand and each pair of its materials on the board, if it can be paid for. */
+function fuseActions(state: MatchState): Action[] {
+  const player = state.players[state.activePlayer]
+  return player.hand.flatMap((instance) =>
+    fusionPairs(player, instance.card)
+      .filter((pair) => validateFuse(state, instance.uid, pair) === null)
+      .map((materialUids): Action => ({ type: 'fuse', cardUid: instance.uid, materialUids })),
   )
 }
 
@@ -104,6 +116,7 @@ export function getLegalActions(state: MatchState): Action[] {
   if (state.pendingRevive) return reviveResponses(state)
   if (state.pendingTrap) return trapResponses(state)
   return [
+    ...fuseActions(state),
     ...evolveActions(state),
     ...summonActions(state),
     ...spellActions(state),

@@ -11,6 +11,7 @@ import {
   createMatch,
   effectCost,
   getCard,
+  isFusion,
   powerOf,
   validateCards,
   type Card,
@@ -28,6 +29,9 @@ const REQUIRED_FIELDS = [
 const CREATURE_FIELDS = ['hp', 'attack', 'defense']
 
 const CREATURES = STARTER_CARDS.filter((c) => c.type === 'creature')
+/** The fusion creatures (Milestone F1), kept apart so the checks on the base set stay as they were. */
+const FUSIONS = CREATURES.filter(isFusion)
+const BASE_CREATURES = CREATURES.filter((c) => !isFusion(c))
 const SPELLS = STARTER_CARDS.filter((c) => c.type === 'spell')
 const TRAPS = STARTER_CARDS.filter((c) => c.type === 'trap')
 const EQUIPMENT = STARTER_CARDS.filter((c) => c.type === 'equipment')
@@ -61,9 +65,11 @@ function goodTrap(overrides: Record<string, unknown> = {}): Record<string, unkno
 }
 
 describe('starter card set', () => {
-  it('has 58 cards: 30 creatures, 8 spells, 6 traps, 6 equipment and 8 environments', () => {
-    expect(STARTER_CARDS).toHaveLength(58)
-    expect(CREATURES).toHaveLength(30)
+  it('has 61 cards: 33 creatures (3 of them fusions), 8 spells, 6 traps, 6 equipment and 8 environments', () => {
+    expect(STARTER_CARDS).toHaveLength(61)
+    expect(CREATURES).toHaveLength(33)
+    expect(BASE_CREATURES).toHaveLength(30)
+    expect(FUSIONS).toHaveLength(3)
     expect(SPELLS).toHaveLength(8)
     expect(TRAPS).toHaveLength(6)
     expect(EQUIPMENT).toHaveLength(6)
@@ -141,8 +147,8 @@ describe('starter card set', () => {
     }
   })
 
-  it('gives 8 creatures effects, covering every element', () => {
-    const withEffects = CREATURES.filter((c) => c.effects.length > 0)
+  it('gives 8 base creatures effects, covering every element', () => {
+    const withEffects = BASE_CREATURES.filter((c) => c.effects.length > 0)
     expect(withEffects).toHaveLength(8)
     expect(new Set(withEffects.map((c) => c.element)).size).toBe(6)
   })
@@ -159,9 +165,9 @@ describe('starter card set', () => {
     }
   })
 
-  it('has five creatures and one evolution line per element', () => {
+  it('has five base creatures and one evolution line per element', () => {
     for (const element of ELEMENTS) {
-      const cards = CREATURES.filter((c) => c.element === element)
+      const cards = BASE_CREATURES.filter((c) => c.element === element)
       expect(cards, element).toHaveLength(5)
       const evolved = cards.filter((c) => c.evolvesFrom !== '')
       expect(evolved, element).toHaveLength(1)
@@ -169,11 +175,24 @@ describe('starter card set', () => {
     }
   })
 
-  it('uses creature costs 1 to 6, no Legendary or Mythic, and only Charge, Flying or Guard', () => {
-    const costs = new Set(CREATURES.map((c) => c.cost))
+  it('uses base creature costs 1 to 6, no Legendary or Mythic, and only Charge, Flying or Guard', () => {
+    const costs = new Set(BASE_CREATURES.map((c) => c.cost))
     expect([...costs].sort()).toEqual([1, 2, 3, 4, 5, 6])
     expect(STARTER_CARDS.some((c) => c.rarity === 'Legendary' || c.rarity === 'Mythic')).toBe(false)
     expect(STARTER_CARDS.flatMap((c) => c.keywords).every((k) => ['Charge', 'Flying', 'Guard'].includes(k))).toBe(true)
+  })
+
+  it('has 3 fusion cards costing 5 to 7, each fusing two base creatures of different elements', () => {
+    expect(FUSIONS.map((c) => c.cost).sort()).toEqual([5, 6, 7])
+    for (const card of FUSIONS) {
+      const [first, second] = card.fusionOf.map(getCard)
+      expect(isFusion(first) || isFusion(second), card.id).toBe(false)
+      expect(first.type === 'creature' && second.type === 'creature', card.id).toBe(true)
+      expect(first.element, card.id).not.toBe(second.element)
+      // A fusion takes the element of its first material.
+      expect(card.element, card.id).toBe(first.element)
+      expect(card.evolvesFrom, card.id).toBe('')
+    }
   })
 
   it('starts every card with placeholder art and an art prompt', () => {

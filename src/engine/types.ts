@@ -21,7 +21,7 @@ export type ArtStatus = 'placeholder' | 'approved'
 
 /** When an effect fires. */
 export type EffectTrigger =
-  /** The card enters the board, by summoning or by evolving. */
+  /** The card enters the board, by summoning, evolving or fusing. */
   | 'onSummon'
   /** The card goes to the graveyard from 0 HP. */
   | 'onDeath'
@@ -31,7 +31,7 @@ export type EffectTrigger =
   | 'onCast'
   /** Traps only: an enemy creature declares an attack on you or one of your creatures, before damage. */
   | 'onEnemyAttack'
-  /** Traps only: the enemy summons or evolves a creature. */
+  /** Traps only: the enemy summons, evolves or fuses a creature. */
   | 'onEnemySummon'
 
 /** The two triggers a trap can use. */
@@ -281,6 +281,11 @@ export type Action =
   | { type: 'summon'; cardUid: number }
   /** Turn the creature `targetUid` on your board into the evolved card `cardUid` from your hand. */
   | { type: 'evolve'; cardUid: number; targetUid: number }
+  /**
+   * Fuse two of your creatures into the fusion card `cardUid` from your hand.
+   * `materialUids` are in the card's fusionOf order; the fusion takes the first one's slot.
+   */
+  | { type: 'fuse'; cardUid: number; materialUids: [number, number] }
   | { type: 'attack'; attackerUid: number; target: AttackTarget }
   /** Cast the spell `cardUid` from your hand. Its effects pick their own targets. */
   | { type: 'castSpell'; cardUid: number }
@@ -306,6 +311,14 @@ export type ErrorCode =
   | 'BOARD_FULL'
   | 'NOT_AN_EVOLUTION'
   | 'WRONG_EARLIER_FORM'
+  /** A fusion card can only be played by fusing, not summoned. */
+  | 'FUSION_ONLY'
+  /** fuse was sent with a card that is not a fusion card. */
+  | 'NOT_A_FUSION'
+  /** One or both of the fusion card's materials are not on your board. */
+  | 'MISSING_MATERIALS'
+  /** fuse named a creature that is not the material the fusion card needs in that place. */
+  | 'WRONG_MATERIAL'
   | 'ATTACKER_NOT_FOUND'
   | 'SUMMONING_SICKNESS'
   | 'EXHAUSTED'

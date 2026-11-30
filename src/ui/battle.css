@@ -308,6 +308,9 @@
 .card.highlight-evolve {
   box-shadow: 0 0 0 3px #b77cff;
 }
+.card.highlight-fusion {
+  box-shadow: 0 0 0 3px #3fd6c8;
+}
 .highlight-target {
   box-shadow: 0 0 0 3px #ff5a5a;
   cursor: pointer;

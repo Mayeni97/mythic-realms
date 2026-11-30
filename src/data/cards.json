@@ -688,6 +688,106 @@
     "artFile": ""
   },
   {
+    "id": "fire-steam-hydra",
+    "name": "Steam Hydra",
+    "type": "creature",
+    "cost": 6,
+    "element": "Fire",
+    "rarity": "Rare",
+    "family": "Hydra",
+    "hp": 11,
+    "attack": 9,
+    "defense": 0,
+    "keywords": [],
+    "effectText": "",
+    "effects": [
+      {
+        "trigger": "onSummon",
+        "action": "dealDamage",
+        "target": "allEnemyCreatures",
+        "amount": 2
+      }
+    ],
+    "evolvesFrom": "",
+    "fusionOf": [
+      "fire-cinder-wolf",
+      "water-young-sea-serpent"
+    ],
+    "artPrompt": "A three headed hydra of red scales and blue fins rising from a boiling lake in clouds of scalding steam, fantasy card art",
+    "artStatus": "placeholder",
+    "artFile": ""
+  },
+  {
+    "id": "earth-sandstorm-bastion",
+    "name": "Sandstorm Bastion",
+    "type": "creature",
+    "cost": 5,
+    "element": "Earth",
+    "rarity": "Rare",
+    "family": "Golem",
+    "hp": 9,
+    "attack": 2,
+    "defense": 7,
+    "keywords": [
+      "Guard"
+    ],
+    "effectText": "Protects its allies from attack.",
+    "effects": [
+      {
+        "trigger": "startOfTurn",
+        "action": "restoreDefense",
+        "target": "self",
+        "amount": 1
+      }
+    ],
+    "evolvesFrom": "",
+    "fusionOf": [
+      "earth-young-stone-golem",
+      "wind-young-griffin"
+    ],
+    "artPrompt": "A towering sandstone golem wrapped in a swirling sandstorm, griffin wings of stone folded on its back like a shield, fantasy card art",
+    "artStatus": "placeholder",
+    "artFile": ""
+  },
+  {
+    "id": "shadow-eclipse-wraith",
+    "name": "Eclipse Wraith",
+    "type": "creature",
+    "cost": 7,
+    "element": "Shadow",
+    "rarity": "Rare",
+    "family": "Wraith",
+    "hp": 4,
+    "attack": 10,
+    "defense": 0,
+    "keywords": [
+      "Flying"
+    ],
+    "effectText": "Flies over the battlefield.",
+    "effects": [
+      {
+        "trigger": "onSummon",
+        "action": "heal",
+        "target": "ownerPlayer",
+        "amount": 4
+      },
+      {
+        "trigger": "onDeath",
+        "action": "dealDamage",
+        "target": "enemyPlayer",
+        "amount": 4
+      }
+    ],
+    "evolvesFrom": "",
+    "fusionOf": [
+      "shadow-young-wraith",
+      "light-young-unicorn"
+    ],
+    "artPrompt": "A wraith of black smoke with a glowing white unicorn horn, flying across a solar eclipse with a ring of light behind it, fantasy card art",
+    "artStatus": "placeholder",
+    "artFile": ""
+  },
+  {
     "id": "wind-tailwind",
     "name": "Tailwind",
     "type": "spell",

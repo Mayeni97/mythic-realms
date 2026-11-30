@@ -1,4 +1,6 @@
 // A simple CPU opponent. It only ever picks from getLegalActions, in this order:
+//   0. Fuse two of its creatures whenever it can afford a fusion card in hand
+//      (the most expensive one).
 //   1. Evolve a creature on its board, into the most expensive evolved card it can afford.
 //  1b. Upgrade its environment whenever it can afford an upgrade. Otherwise, if
 //      its environment slot is empty, play an environment whose element matches
@@ -50,6 +52,7 @@ export interface CpuMove {
 }
 
 type EvolveAction = Extract<Action, { type: 'evolve' }>
+type FuseAction = Extract<Action, { type: 'fuse' }>
 type SummonAction = Extract<Action, { type: 'summon' }>
 type AttackAction = Extract<Action, { type: 'attack' }>
 type SpellAction = Extract<Action, { type: 'castSpell' }>
@@ -57,7 +60,7 @@ type TrapAction = Extract<Action, { type: 'setTrap' }>
 type EquipAction = Extract<Action, { type: 'equip' }>
 type EnvironmentAction = Extract<Action, { type: 'playEnvironment' | 'upgradeEnvironment' }>
 /** Actions that play a card from the hand. */
-type HandCardAction = EvolveAction | SummonAction | SpellAction | TrapAction | EquipAction | EnvironmentAction
+type HandCardAction = FuseAction | EvolveAction | SummonAction | SpellAction | TrapAction | EquipAction | EnvironmentAction
 
 /** The CPU only plays an environment once it has at least this many creatures of its element on the board. */
 export const ENVIRONMENT_MIN_MATCHES = 2
@@ -232,6 +235,9 @@ function chooseEnvironment(state: MatchState, legal: Action[]): CpuChoice | null
 function chooseTurnAction(state: MatchState): CpuChoice | null {
   const legal = getLegalActions(state)
   if (legal.length === 0) return null
+
+  const fuses = legal.filter((a): a is FuseAction => a.type === 'fuse')
+  if (fuses.length > 0) return chooseMostExpensive(state, fuses, state.rngState)
 
   const evolves = legal.filter((a): a is EvolveAction => a.type === 'evolve')
   if (evolves.length > 0) return chooseMostExpensive(state, evolves, state.rngState)
