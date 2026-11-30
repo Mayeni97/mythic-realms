@@ -538,8 +538,10 @@ export function Battle({
   function highlightFor(owner: PlayerIndex, uid: number): CardHighlight {
     if (owner === HUMAN) {
       if (uid === attackerUid || fuse?.picked.includes(uid)) return 'selected'
-      if (fusionUids.has(uid)) return 'fusion'
+      // A selected equipment or evolve card shows its own targets ahead of the passive fusion glow.
       if (equippableUids.has(uid)) return 'equip'
+      if (evolveCardUid !== null && evolvableUids.has(uid)) return 'evolve'
+      if (fusionUids.has(uid)) return 'fusion'
       if (evolvableUids.has(uid)) return 'evolve'
       return readyAttackers.has(uid) ? 'ready' : 'none'
     }

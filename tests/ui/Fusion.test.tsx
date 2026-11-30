@@ -105,6 +105,36 @@ describe('fusing on the battle screen', () => {
     )
   })
 
+  it('shows the selected equipment targets in orange, ahead of the fusion glow', () => {
+    const state = yourTurn(STEAM_HYDRA, getCard('fire-flame-blade'))
+    placeCreature(state, 0, CINDER_WOLF)
+    placeCreature(state, 0, YOUNG_SERPENT)
+    render(<Battle initialState={state} />)
+    expect(boardCards(CINDER_WOLF.name)[0].className).toContain('highlight-fusion')
+
+    fireEvent.click(handCard('Flame Blade'))
+
+    for (const name of [CINDER_WOLF.name, YOUNG_SERPENT.name]) {
+      expect(boardCards(name)[0].className).toContain('highlight-equip')
+      expect(boardCards(name)[0].className).not.toContain('highlight-fusion')
+    }
+  })
+
+  it('shows the selected evolve card target in purple, ahead of the fusion glow', () => {
+    const youngGriffin = getCard('wind-young-griffin') // a Sandstorm Bastion material that also evolves into Griffin
+    const state = yourTurn(getCard('earth-sandstorm-bastion'), getCard('wind-griffin'))
+    placeCreature(state, 0, getCard('earth-young-stone-golem'))
+    placeCreature(state, 0, youngGriffin)
+    render(<Battle initialState={state} />)
+    expect(boardCards(youngGriffin.name)[0].className).toContain('highlight-fusion')
+
+    fireEvent.click(handCard('Griffin'))
+
+    expect(status()).toBe('Choose a creature to evolve, or play it at full cost.')
+    expect(boardCards(youngGriffin.name)[0].className).toContain('highlight-evolve')
+    expect(boardCards(youngGriffin.name)[0].className).not.toContain('highlight-fusion')
+  })
+
   it('shows which two creatures a fusion card is made from', () => {
     render(<Battle initialState={yourTurn(STEAM_HYDRA)} />)
     expect(within(handCard(STEAM_HYDRA.name)).getByText('Fusion of Cinder Wolf + Young Sea Serpent')).toBeTruthy()
