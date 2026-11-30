@@ -1,0 +1,46 @@
+# Runs the CPU vs CPU simulator (npm run simulate) and uploads its report.
+#   Pull requests: 200 matches from the fixed seed, so every PR plays the same matches.
+#   Nightly (03:00 UTC) and manual runs: 1,000 matches from a seed based on the date
+#   (for example 20261129), so each night covers new matches. The seed is in the report.
+# Any invariant failure makes the script exit with 1, which turns the check red.
+name: Simulator
+
+on:
+  pull_request:
+  schedule:
+    - cron: '0 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  simulate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+          cache: npm
+      - run: npm ci
+
+      - name: Simulate 200 matches (pull request, fixed seed)
+        if: github.event_name == 'pull_request'
+        run: npm run simulate -- --games 200
+
+      - name: Simulate 1,000 matches (nightly, seed from the date)
+        if: github.event_name != 'pull_request'
+        run: npm run simulate -- --games 1000 --seed date
+
+      - name: Show the report on the run page
+        if: always()
+        run: cat reports/balance.md >> "$GITHUB_STEP_SUMMARY" || true
+
+      - name: Upload the report and any failures
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: simulator-report
+          path: reports/
+          if-no-files-found: warn
