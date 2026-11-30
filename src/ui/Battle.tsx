@@ -538,10 +538,11 @@ export function Battle({
   function highlightFor(owner: PlayerIndex, uid: number): CardHighlight {
     if (owner === HUMAN) {
       if (uid === attackerUid || fuse?.picked.includes(uid)) return 'selected'
-      // A selected equipment or evolve card shows its own targets ahead of the passive fusion glow.
+      // A selected equipment or evolve card shows only its own targets: no fusion glow
+      // while it is selected, since clicking a material would just cancel the selection.
       if (equippableUids.has(uid)) return 'equip'
       if (evolveCardUid !== null && evolvableUids.has(uid)) return 'evolve'
-      if (fusionUids.has(uid)) return 'fusion'
+      if (fusionUids.has(uid) && equipCardUid === null && evolveCardUid === null) return 'fusion'
       if (evolvableUids.has(uid)) return 'evolve'
       return readyAttackers.has(uid) ? 'ready' : 'none'
     }

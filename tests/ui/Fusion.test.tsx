@@ -135,6 +135,34 @@ describe('fusing on the battle screen', () => {
     expect(boardCards(youngGriffin.name)[0].className).not.toContain('highlight-fusion')
   })
 
+  it('drops the fusion glow from creatures the selected evolve or equipment card cannot use', () => {
+    // Evolve: Griffin can only evolve Young Griffin, so Young Stone Golem loses its teal glow.
+    const youngGolem = getCard('earth-young-stone-golem')
+    const evolveState = yourTurn(getCard('earth-sandstorm-bastion'), getCard('wind-griffin'))
+    placeCreature(evolveState, 0, youngGolem)
+    placeCreature(evolveState, 0, getCard('wind-young-griffin'))
+    render(<Battle initialState={evolveState} />)
+    expect(boardCards(youngGolem.name)[0].className).toContain('highlight-fusion')
+    fireEvent.click(handCard('Griffin'))
+    expect(boardCards(youngGolem.name)[0].className).not.toContain('highlight-fusion')
+    cleanup()
+
+    // Equipment: a wolf already holding 2 equipment can't take Flame Blade, so it loses its teal glow too.
+    const equipState = yourTurn(STEAM_HYDRA, getCard('fire-flame-blade'))
+    const wolf = placeCreature(equipState, 0, CINDER_WOLF)
+    placeCreature(equipState, 0, YOUNG_SERPENT)
+    equipState.players[0].creatures.find((c) => c.uid === wolf)!.equipment.push(
+      { uid: nextUid++, card: getCard('water-tide-shell') },
+      { uid: nextUid++, card: getCard('wind-gale-boots') },
+    )
+    render(<Battle initialState={equipState} />)
+    expect(boardCards(CINDER_WOLF.name)[0].className).toContain('highlight-fusion')
+    fireEvent.click(handCard('Flame Blade'))
+    expect(boardCards(YOUNG_SERPENT.name)[0].className).toContain('highlight-equip')
+    expect(boardCards(CINDER_WOLF.name)[0].className).not.toContain('highlight-fusion')
+    expect(boardCards(CINDER_WOLF.name)[0].className).not.toContain('highlight-equip')
+  })
+
   it('shows which two creatures a fusion card is made from', () => {
     render(<Battle initialState={yourTurn(STEAM_HYDRA)} />)
     expect(within(handCard(STEAM_HYDRA.name)).getByText('Fusion of Cinder Wolf + Young Sea Serpent')).toBeTruthy()
