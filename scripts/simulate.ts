@@ -8,9 +8,10 @@
 // so each nightly run plays new matches, and any of them can still be replayed.
 // The flags are read by src/sim/args.ts.
 
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { parseArgs } from '../src/sim/args'
+import { SIMULATE_PREFIX, ownFailureFiles } from '../src/sim/failureFiles'
 import { addResult, createSummary, renderReport } from '../src/sim/report'
 import { runMatch } from '../src/sim/runMatch'
 
@@ -22,9 +23,10 @@ function main(): number {
   // Any bad flag throws here, before old reports are touched.
   const { games, startSeed } = parseArgs(process.argv.slice(2), now)
 
-  // Start from a clean failures folder, so old failures are never mistaken for new ones.
-  rmSync(FAILURES_DIR, { recursive: true, force: true })
+  // Remove this simulator's old seed-*.json failures, so they are never mistaken for new ones.
+  // npm run fuzz's files in the same folder are kept.
   mkdirSync(FAILURES_DIR, { recursive: true })
+  for (const file of ownFailureFiles(readdirSync(FAILURES_DIR), SIMULATE_PREFIX)) rmSync(join(FAILURES_DIR, file))
 
   console.log(`Playing ${games} matches from seed ${startSeed}...`)
   const summary = createSummary()
@@ -32,7 +34,7 @@ function main(): number {
     const result = runMatch(startSeed + i)
     addResult(summary, result)
     if (result.failure) {
-      const file = join(FAILURES_DIR, `seed-${result.seed}.json`)
+      const file = join(FAILURES_DIR, `${SIMULATE_PREFIX}${result.seed}.json`)
       writeFileSync(file, JSON.stringify(result, null, 2))
       console.log(`  Seed ${result.seed} failed on turn ${result.failure.turn}: ${result.failure.problems.join('; ')}`)
     }

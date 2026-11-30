@@ -13,6 +13,7 @@
 import { mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { DEFAULT_FUZZ_GAMES, parseArgs } from '../src/sim/args'
+import { FUZZ_PREFIX, ownFailureFiles } from '../src/sim/failureFiles'
 import { addFuzzResult, createFuzzSummary, renderFuzzReport } from '../src/sim/fuzzReport'
 import { setupFromSeed } from '../src/sim/fuzzSetup'
 import { runFuzzMatch } from '../src/sim/runMatch'
@@ -30,9 +31,7 @@ function main(): number {
 
   // Remove old fuzz failures only, so the simulator's own failure files are left alone.
   mkdirSync(FAILURES_DIR, { recursive: true })
-  for (const file of readdirSync(FAILURES_DIR)) {
-    if (file.startsWith('fuzz-')) rmSync(join(FAILURES_DIR, file))
-  }
+  for (const file of ownFailureFiles(readdirSync(FAILURES_DIR), FUZZ_PREFIX)) rmSync(join(FAILURES_DIR, file))
 
   console.log(`Fuzzing ${games} matches from seed ${startSeed}...`)
   const summary = createFuzzSummary()
@@ -41,8 +40,8 @@ function main(): number {
     let shrunk = null
     if (result.failure) {
       shrunk = shrinkFailure(result)
-      writeFileSync(join(FAILURES_DIR, `fuzz-seed-${result.seed}.json`), JSON.stringify(result, null, 2))
-      if (shrunk) writeFileSync(join(FAILURES_DIR, `fuzz-seed-${result.seed}-shrunk.json`), JSON.stringify(shrunk, null, 2))
+      writeFileSync(join(FAILURES_DIR, `${FUZZ_PREFIX}seed-${result.seed}.json`), JSON.stringify(result, null, 2))
+      if (shrunk) writeFileSync(join(FAILURES_DIR, `${FUZZ_PREFIX}seed-${result.seed}-shrunk.json`), JSON.stringify(shrunk, null, 2))
       const smaller = shrunk ? ` (shrunk to turn ${shrunk.failure?.turn}, deck of ${shrunk.setup.deckSize})` : ''
       console.log(`  Seed ${result.seed} failed on turn ${result.failure.turn}${smaller}: ${result.failure.problems[0]}`)
     }
