@@ -1,8 +1,11 @@
-// Read the simulator's command line flags: --games N and --seed N | --seed date.
+// Read the simulator's and fuzz tester's command line flags: --games N and --seed N | --seed date.
 // Kept apart from scripts/simulate.ts so it can be tested without touching the disk.
 
 /** Matches played when --games is left out. */
 export const DEFAULT_GAMES = 1000
+
+/** Matches npm run fuzz plays when --games is left out. */
+export const DEFAULT_FUZZ_GAMES = 20_000
 
 /** The fixed starting seed, used when --seed is left out (pull request runs). */
 export const DEFAULT_SEED = 1
@@ -66,12 +69,15 @@ function wholeNumber(text: string, name: string, min: number, max: number): numb
   return value
 }
 
-/** Turn the command line flags into options. Throws a plain message for any bad flag. */
-export function parseArgs(args: readonly string[], now: Date): SimulateOptions {
+/**
+ * Turn the command line flags into options. Throws a plain message for any bad flag.
+ * defaultGames is used when --games is left out: DEFAULT_GAMES for simulate, DEFAULT_FUZZ_GAMES for fuzz.
+ */
+export function parseArgs(args: readonly string[], now: Date, defaultGames = DEFAULT_GAMES): SimulateOptions {
   const flags = readFlags(args)
   const gamesText = flags.get('--games')
   const seedText = flags.get('--seed')
-  const games = gamesText === undefined ? DEFAULT_GAMES : wholeNumber(gamesText, '--games', 1, MAX_GAMES)
+  const games = gamesText === undefined ? defaultGames : wholeNumber(gamesText, '--games', 1, MAX_GAMES)
   const startSeed =
     seedText === undefined
       ? DEFAULT_SEED

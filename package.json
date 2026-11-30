@@ -10,7 +10,9 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
-    "simulate": "tsx scripts/simulate.ts"
+    "simulate": "tsx scripts/simulate.ts",
+    "fuzz": "tsx scripts/fuzz.ts",
+    "coverage": "FUZZ_GAMES=2000 vitest run --coverage"
   },
   "dependencies": {
     "react": "^19.3.1",
@@ -23,6 +25,7 @@
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.0",
+    "@vitest/coverage-v8": "^5.1.2",
     "jsdom": "^27.0.1",
     "oxlint": "^1.94.0",
     "tsx": "^4.23.15",

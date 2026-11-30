@@ -7,6 +7,13 @@ import { MAX_EQUIPMENT, getLegalActions, maxDefenseOf, maxHpOf, type MatchState,
 /** Every match must end within this many turns. Checked by runMatch, not here. */
 export const MAX_TURNS = 100
 
+/**
+ * The turn limit for fuzz matches between two random players. They play far
+ * slower than the CPU (they rarely aim at the opponent), so they get longer.
+ * Any match with a CPU in it keeps MAX_TURNS.
+ */
+export const RANDOM_MAX_TURNS = 200
+
 /** The rules about one player's side of the board. */
 function checkPlayer(state: MatchState, index: PlayerIndex): string[] {
   const problems: string[] = []

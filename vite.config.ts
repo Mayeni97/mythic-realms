@@ -11,5 +11,13 @@ export default defineConfig({
     // UI tests (.test.tsx) opt into a fake browser with a
     // `// @vitest-environment jsdom` comment; engine tests run in plain Node.
     include: ['tests/**/*.test.{ts,tsx}', 'src/**/*.test.{ts,tsx}'],
+    // npm run coverage: which engine lines and functions the tests and fuzzing reach.
+    coverage: {
+      provider: 'v8',
+      include: ['src/engine/**/*.ts'],
+      exclude: ['src/engine/types.ts', 'src/engine/index.ts'],
+      reporter: ['text', 'json-summary', 'json'],
+      reportsDirectory: 'reports/coverage',
+    },
   },
 })
