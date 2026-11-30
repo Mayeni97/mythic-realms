@@ -245,7 +245,7 @@ export function evolveCreature(state: MatchState, cardUid: number, targetUid: nu
 
 // ---------- Fuse ----------
 
-/** A card's name for messages. Falls back to the id for cards that aren't in cards.json (test cards). */
+/** A card's name for messages. Falls back to the id for cards that aren't in a set file (test cards). */
 function nameOf(id: string): string {
   return STARTER_CARDS.find((c) => c.id === id)?.name ?? id
 }

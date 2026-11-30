@@ -9,6 +9,8 @@ import { opponentOf } from './turn'
 /** Stands in for a face down trap the viewer is not allowed to see. It has no effects. */
 export const HIDDEN_TRAP: Card = {
   id: 'hidden-trap',
+  // Not a real card, so it is in no set file.
+  set: 'hidden',
   name: 'Face down trap',
   type: 'trap',
   cost: 0,

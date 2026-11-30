@@ -36,11 +36,19 @@ Tests live in `tests/` (and may sit next to engine code as `src/**/*.test.ts`).
 | --- | --- |
 | `src/engine/` | Pure TypeScript game rules. No React imports. |
 | `src/ui/` | React components |
-| `src/data/cards.json` | All card definitions |
+| `src/data/sets/` | Card definitions, one JSON file per card set (`core.json` today) |
 | `src/assets/art/` | Approved card art and placeholder icons |
 | `art-pipeline/` | Python image generation script (later milestone) |
 | `docs/` | Design spec |
 | `tests/` | Engine unit tests and seeded match simulations |
+
+## Adding a card set
+
+1. Create `src/data/sets/<name>.json` holding a list of cards in the same format as `core.json`. Set every card's `"set"` field to `<name>`.
+2. In `src/data/sets/index.ts`, import the file and add it to `SET_FILES` under the same name. A test fails if a set file is missing from the index.
+3. Card ids must be unique across all sets. The loader checks this, along with every card's set field, when the game starts.
+4. Sets load with `core` first, then the rest alphabetically. Packs, random decks and CPU decks use every set unless they are given a list of sets.
+5. A new set changes the card pool, so regenerate `tests/fixtures/seedSnapshot.json` in the same PR (see the note at the top of `tests/cardSets.test.ts`).
 
 ## Deployment
 

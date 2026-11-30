@@ -1,12 +1,12 @@
 // Random legal decks, used by both the battle screen and the simulator so both
 // players always get decks built the same fair way. A legal deck has exactly
-// settings.deckSize cards (40) from cards.json, with at most MAX_COPIES of any card.
+// settings.deckSize cards (40) from the card sets, with at most MAX_COPIES of any card.
 // A fusion card only goes in a deck that already holds both of its materials.
 // The same seed always builds the same deck.
 // It also checks decks the player builds from their opened packs (validateDeck)
 // and lists cards in them that may be hard to play (deckWarnings).
 
-import { STARTER_CARDS, isFusion } from './cards'
+import { STARTER_CARDS, cardsInSets, isFusion } from './cards'
 import { nextRandom } from './random'
 import { DEFAULT_SETTINGS } from './settings'
 import type { Card } from './types'
@@ -18,12 +18,16 @@ export const MAX_COPIES = 3
  * Build a random deck by picking cards one at a time, skipping any card that
  * already has MAX_COPIES in the deck, and any fusion card whose two materials
  * are not both in the deck yet. Returns the deck and the next random state.
+ * The cards come from `cards` if given, otherwise from the given sets (every set when none are given).
  */
 export function randomDeck(
   rngState: number,
-  pool: readonly Card[] = STARTER_CARDS,
+  cards?: readonly Card[],
   size = DEFAULT_SETTINGS.deckSize,
+  sets?: readonly string[],
 ): { deck: Card[]; rngState: number } {
+  if (cards !== undefined && sets !== undefined) throw new Error('Give randomDeck a pool or a list of sets, not both')
+  const pool = cards ?? cardsInSets(sets)
   // Fusion cards may be skipped every time, so the other cards alone must be able to fill the deck.
   const plain = pool.filter((card) => !isFusion(card)).length
   if (plain * MAX_COPIES < size) {

@@ -1,6 +1,7 @@
 [
   {
     "id": "fire-ember-imp",
+    "set": "core",
     "name": "Ember Imp",
     "type": "creature",
     "cost": 1,
@@ -30,6 +31,7 @@
   },
   {
     "id": "fire-young-fire-drake",
+    "set": "core",
     "name": "Young Fire Drake",
     "type": "creature",
     "cost": 2,
@@ -50,6 +52,7 @@
   },
   {
     "id": "fire-cinder-wolf",
+    "set": "core",
     "name": "Cinder Wolf",
     "type": "creature",
     "cost": 3,
@@ -72,6 +75,7 @@
   },
   {
     "id": "fire-fire-drake",
+    "set": "core",
     "name": "Fire Drake",
     "type": "creature",
     "cost": 4,
@@ -94,6 +98,7 @@
   },
   {
     "id": "fire-magma-titan",
+    "set": "core",
     "name": "Magma Titan",
     "type": "creature",
     "cost": 6,
@@ -121,6 +126,7 @@
   },
   {
     "id": "water-tide-sprite",
+    "set": "core",
     "name": "Tide Sprite",
     "type": "creature",
     "cost": 1,
@@ -141,6 +147,7 @@
   },
   {
     "id": "water-reef-guardian",
+    "set": "core",
     "name": "Reef Guardian",
     "type": "creature",
     "cost": 2,
@@ -170,6 +177,7 @@
   },
   {
     "id": "water-young-sea-serpent",
+    "set": "core",
     "name": "Young Sea Serpent",
     "type": "creature",
     "cost": 3,
@@ -190,6 +198,7 @@
   },
   {
     "id": "water-frost-kraken",
+    "set": "core",
     "name": "Frost Kraken",
     "type": "creature",
     "cost": 4,
@@ -210,6 +219,7 @@
   },
   {
     "id": "water-sea-serpent",
+    "set": "core",
     "name": "Sea Serpent",
     "type": "creature",
     "cost": 5,
@@ -237,6 +247,7 @@
   },
   {
     "id": "earth-pebble-golem",
+    "set": "core",
     "name": "Pebble Golem",
     "type": "creature",
     "cost": 1,
@@ -257,6 +268,7 @@
   },
   {
     "id": "earth-thorn-boar",
+    "set": "core",
     "name": "Thorn Boar",
     "type": "creature",
     "cost": 2,
@@ -277,6 +289,7 @@
   },
   {
     "id": "earth-young-stone-golem",
+    "set": "core",
     "name": "Young Stone Golem",
     "type": "creature",
     "cost": 3,
@@ -299,6 +312,7 @@
   },
   {
     "id": "earth-stone-golem",
+    "set": "core",
     "name": "Stone Golem",
     "type": "creature",
     "cost": 5,
@@ -321,6 +335,7 @@
   },
   {
     "id": "earth-mountain-behemoth",
+    "set": "core",
     "name": "Mountain Behemoth",
     "type": "creature",
     "cost": 6,
@@ -348,6 +363,7 @@
   },
   {
     "id": "wind-breeze-sparrow",
+    "set": "core",
     "name": "Breeze Sparrow",
     "type": "creature",
     "cost": 1,
@@ -370,6 +386,7 @@
   },
   {
     "id": "wind-young-griffin",
+    "set": "core",
     "name": "Young Griffin",
     "type": "creature",
     "cost": 2,
@@ -392,6 +409,7 @@
   },
   {
     "id": "wind-dust-devil",
+    "set": "core",
     "name": "Dust Devil",
     "type": "creature",
     "cost": 3,
@@ -414,6 +432,7 @@
   },
   {
     "id": "wind-griffin",
+    "set": "core",
     "name": "Griffin",
     "type": "creature",
     "cost": 4,
@@ -436,6 +455,7 @@
   },
   {
     "id": "wind-storm-roc",
+    "set": "core",
     "name": "Storm Roc",
     "type": "creature",
     "cost": 5,
@@ -465,6 +485,7 @@
   },
   {
     "id": "light-dawn-acolyte",
+    "set": "core",
     "name": "Dawn Acolyte",
     "type": "creature",
     "cost": 1,
@@ -485,6 +506,7 @@
   },
   {
     "id": "light-young-unicorn",
+    "set": "core",
     "name": "Young Unicorn",
     "type": "creature",
     "cost": 2,
@@ -505,6 +527,7 @@
   },
   {
     "id": "light-shield-paladin",
+    "set": "core",
     "name": "Shield Paladin",
     "type": "creature",
     "cost": 3,
@@ -527,6 +550,7 @@
   },
   {
     "id": "light-unicorn",
+    "set": "core",
     "name": "Unicorn",
     "type": "creature",
     "cost": 4,
@@ -554,6 +578,7 @@
   },
   {
     "id": "light-radiant-seraph",
+    "set": "core",
     "name": "Radiant Seraph",
     "type": "creature",
     "cost": 6,
@@ -576,6 +601,7 @@
   },
   {
     "id": "shadow-gloom-bat",
+    "set": "core",
     "name": "Gloom Bat",
     "type": "creature",
     "cost": 1,
@@ -598,6 +624,7 @@
   },
   {
     "id": "shadow-young-wraith",
+    "set": "core",
     "name": "Young Wraith",
     "type": "creature",
     "cost": 2,
@@ -618,6 +645,7 @@
   },
   {
     "id": "shadow-night-stalker",
+    "set": "core",
     "name": "Night Stalker",
     "type": "creature",
     "cost": 3,
@@ -640,6 +668,7 @@
   },
   {
     "id": "shadow-wraith",
+    "set": "core",
     "name": "Wraith",
     "type": "creature",
     "cost": 4,
@@ -662,6 +691,7 @@
   },
   {
     "id": "shadow-void-horror",
+    "set": "core",
     "name": "Void Horror",
     "type": "creature",
     "cost": 6,
@@ -689,6 +719,7 @@
   },
   {
     "id": "fire-steam-hydra",
+    "set": "core",
     "name": "Steam Hydra",
     "type": "creature",
     "cost": 6,
@@ -719,6 +750,7 @@
   },
   {
     "id": "earth-sandstorm-bastion",
+    "set": "core",
     "name": "Sandstorm Bastion",
     "type": "creature",
     "cost": 5,
@@ -751,6 +783,7 @@
   },
   {
     "id": "shadow-eclipse-wraith",
+    "set": "core",
     "name": "Eclipse Wraith",
     "type": "creature",
     "cost": 7,
@@ -789,6 +822,7 @@
   },
   {
     "id": "wind-tailwind",
+    "set": "core",
     "name": "Tailwind",
     "type": "spell",
     "cost": 1,
@@ -813,6 +847,7 @@
   },
   {
     "id": "fire-fireball",
+    "set": "core",
     "name": "Fireball",
     "type": "spell",
     "cost": 2,
@@ -843,6 +878,7 @@
   },
   {
     "id": "water-tidal-mend",
+    "set": "core",
     "name": "Tidal Mend",
     "type": "spell",
     "cost": 2,
@@ -873,6 +909,7 @@
   },
   {
     "id": "earth-rockslide",
+    "set": "core",
     "name": "Rockslide",
     "type": "spell",
     "cost": 3,
@@ -897,6 +934,7 @@
   },
   {
     "id": "light-holy-light",
+    "set": "core",
     "name": "Holy Light",
     "type": "spell",
     "cost": 3,
@@ -927,6 +965,7 @@
   },
   {
     "id": "shadow-soul-drain",
+    "set": "core",
     "name": "Soul Drain",
     "type": "spell",
     "cost": 4,
@@ -963,6 +1002,7 @@
   },
   {
     "id": "wind-gale-snare",
+    "set": "core",
     "name": "Gale Snare",
     "type": "trap",
     "cost": 2,
@@ -987,6 +1027,7 @@
   },
   {
     "id": "earth-spike-pit",
+    "set": "core",
     "name": "Spike Pit",
     "type": "trap",
     "cost": 1,
@@ -1011,6 +1052,7 @@
   },
   {
     "id": "water-undertow",
+    "set": "core",
     "name": "Undertow",
     "type": "trap",
     "cost": 2,
@@ -1041,6 +1083,7 @@
   },
   {
     "id": "light-mirror-ward",
+    "set": "core",
     "name": "Mirror Ward",
     "type": "trap",
     "cost": 2,
@@ -1071,6 +1114,7 @@
   },
   {
     "id": "fire-ember-mine",
+    "set": "core",
     "name": "Ember Mine",
     "type": "trap",
     "cost": 3,
@@ -1101,6 +1145,7 @@
   },
   {
     "id": "shadow-soul-snare",
+    "set": "core",
     "name": "Soul Snare",
     "type": "trap",
     "cost": 4,
@@ -1137,6 +1182,7 @@
   },
   {
     "id": "water-tide-shell",
+    "set": "core",
     "name": "Tide Shell",
     "type": "equipment",
     "cost": 1,
@@ -1156,6 +1202,7 @@
   },
   {
     "id": "wind-gale-boots",
+    "set": "core",
     "name": "Gale Boots",
     "type": "equipment",
     "cost": 1,
@@ -1174,6 +1221,7 @@
   },
   {
     "id": "fire-flame-blade",
+    "set": "core",
     "name": "Flame Blade",
     "type": "equipment",
     "cost": 2,
@@ -1193,6 +1241,7 @@
   },
   {
     "id": "earth-stone-plate",
+    "set": "core",
     "name": "Stone Plate",
     "type": "equipment",
     "cost": 3,
@@ -1212,6 +1261,7 @@
   },
   {
     "id": "light-halo",
+    "set": "core",
     "name": "Halo",
     "type": "equipment",
     "cost": 3,
@@ -1237,6 +1287,7 @@
   },
   {
     "id": "shadow-cursed-fang",
+    "set": "core",
     "name": "Cursed Fang",
     "type": "equipment",
     "cost": 4,
@@ -1262,6 +1313,7 @@
   },
   {
     "id": "shadow-grave-call",
+    "set": "core",
     "name": "Grave Call",
     "type": "spell",
     "cost": 3,
@@ -1288,6 +1340,7 @@
   },
   {
     "id": "light-resurrection",
+    "set": "core",
     "name": "Resurrection",
     "type": "spell",
     "cost": 4,
@@ -1319,6 +1372,7 @@
   },
   {
     "id": "water-serene-lake",
+    "set": "core",
     "name": "Serene Lake",
     "type": "environment",
     "cost": 2,
@@ -1344,6 +1398,7 @@
   },
   {
     "id": "water-frozen-lake",
+    "set": "core",
     "name": "Frozen Lake",
     "type": "environment",
     "cost": 4,
@@ -1372,6 +1427,7 @@
   },
   {
     "id": "light-sunlit-sanctum",
+    "set": "core",
     "name": "Sunlit Sanctum",
     "type": "environment",
     "cost": 2,
@@ -1398,6 +1454,7 @@
   },
   {
     "id": "light-radiant-cathedral",
+    "set": "core",
     "name": "Radiant Cathedral",
     "type": "environment",
     "cost": 4,
@@ -1431,6 +1488,7 @@
   },
   {
     "id": "fire-volcanic-ridge",
+    "set": "core",
     "name": "Volcanic Ridge",
     "type": "environment",
     "cost": 3,
@@ -1457,6 +1515,7 @@
   },
   {
     "id": "earth-ancient-grove",
+    "set": "core",
     "name": "Ancient Grove",
     "type": "environment",
     "cost": 3,
@@ -1483,6 +1542,7 @@
   },
   {
     "id": "wind-howling-heights",
+    "set": "core",
     "name": "Howling Heights",
     "type": "environment",
     "cost": 3,
@@ -1510,6 +1570,7 @@
   },
   {
     "id": "shadow-haunted-mire",
+    "set": "core",
     "name": "Haunted Mire",
     "type": "environment",
     "cost": 4,

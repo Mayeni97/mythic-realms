@@ -1,7 +1,7 @@
-// Card loader: reads src/data/cards.json and checks that every card is valid.
+// Card loader: reads every card set in src/data/sets/ and checks that every card is valid.
 // If any card is broken, loading fails with a list of every problem found.
 
-import rawCards from '../data/cards.json'
+import { SET_FILES } from '../data/sets'
 import type {
   ArtStatus,
   Card,
@@ -191,10 +191,10 @@ function trapOnlyProblems(effects: RawCard[]): string[] {
 function checkCard(raw: RawCard): string[] {
   const problems: string[] = []
 
-  for (const field of ['id', 'name', 'family', 'effectText', 'evolvesFrom', 'artPrompt', 'artFile']) {
+  for (const field of ['id', 'set', 'name', 'family', 'effectText', 'evolvesFrom', 'artPrompt', 'artFile']) {
     if (!isString(raw[field])) problems.push(`"${field}" must be a string`)
   }
-  for (const field of ['id', 'name', 'family', 'artPrompt']) {
+  for (const field of ['id', 'set', 'name', 'family', 'artPrompt']) {
     if (raw[field] === '') problems.push(`"${field}" must not be empty`)
   }
 
@@ -430,8 +430,71 @@ export function validateCards(data: unknown): Card[] {
   return data as Card[]
 }
 
-/** Every card in src/data/cards.json, checked when this file is first imported. */
-export const STARTER_CARDS: readonly Card[] = validateCards(rawCards)
+/** The set every game has. It always loads first, so its cards keep their place in the card list. */
+export const CORE_SET = 'core'
+
+/** Set names in load order: core first, then the rest alphabetically. */
+export function setOrder(names: readonly string[]): string[] {
+  const rest = names.filter((name) => name !== CORE_SET).sort()
+  return names.includes(CORE_SET) ? [CORE_SET, ...rest] : rest
+}
+
+/**
+ * Check every set file, then combine them into one card list in set order.
+ * Each card's set field must match the set it is in, and no card id may be in
+ * two sets. The combined list then gets every check from validateCards.
+ * Throws listing every problem found.
+ */
+export function validateSets(files: Readonly<Record<string, unknown>>): Card[] {
+  const problems: string[] = []
+  const setOfId = new Map<string, string>()
+  const combined: unknown[] = []
+
+  for (const name of setOrder(Object.keys(files))) {
+    const data = files[name]
+    if (!Array.isArray(data)) {
+      problems.push(`Set ${name}: must be a list of cards`)
+      continue
+    }
+    data.forEach((raw: unknown, index) => {
+      combined.push(raw)
+      // validateCards reports cards that are not objects.
+      if (typeof raw !== 'object' || raw === null) return
+      const card = raw as RawCard
+      const label = isString(card.id) && card.id !== '' ? card.id : `#${index}`
+      if (card.set !== name) problems.push(`Card ${label} in set ${name}: "set" is "${String(card.set)}", must be "${name}"`)
+      if (!isString(card.id)) return
+      const earlier = setOfId.get(card.id)
+      // A repeat inside one set is reported by validateCards as a duplicate id.
+      if (earlier !== undefined && earlier !== name) problems.push(`Card ${card.id}: is in both set ${earlier} and set ${name}`)
+      else setOfId.set(card.id, name)
+    })
+  }
+
+  if (problems.length > 0) {
+    throw new Error(`Invalid card sets (${problems.length} problems):\n- ${problems.join('\n- ')}`)
+  }
+  return validateCards(combined)
+}
+
+/** Every card from every set in src/data/sets/, checked when this file is first imported. */
+export const STARTER_CARDS: readonly Card[] = validateSets(SET_FILES)
+
+/** The name of every set, in load order. */
+export const ALL_SETS: readonly string[] = setOrder(Object.keys(SET_FILES))
+
+/**
+ * The cards in the given sets, in the same order as STARTER_CARDS. With no
+ * sets given, every card. Throws if a set name does not exist or the list is empty.
+ */
+export function cardsInSets(sets?: readonly string[]): readonly Card[] {
+  if (sets === undefined) return STARTER_CARDS
+  if (sets.length === 0) throw new Error('Choose at least one card set')
+  for (const set of sets) {
+    if (!ALL_SETS.includes(set)) throw new Error(`Unknown card set "${set}" (sets: ${ALL_SETS.join(', ')})`)
+  }
+  return STARTER_CARDS.filter((card) => sets.includes(card.set))
+}
 
 /** Look up a starter card by id. Throws if the id does not exist. */
 export function getCard(id: string): Card {
