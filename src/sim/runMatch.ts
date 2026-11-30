@@ -11,6 +11,7 @@ import {
   type EffectLogEntry,
   type MatchState,
   type PlayerIndex,
+  type Settings,
 } from '../engine'
 import { randomDeck } from './deck'
 import { MAX_TURNS, checkInvariants } from './invariants'
@@ -95,13 +96,15 @@ function countAction(counts: MatchCounts, before: MatchState, player: PlayerInde
 export interface RunOptions {
   /** A match must end within this many turns. Defaults to MAX_TURNS; tests lower it. */
   maxTurns?: number
+  /** Settings to play with instead of the defaults, for example to compare second player bonuses. */
+  settings?: Partial<Settings>
 }
 
 /** Build both decks from the seed and play the match out. The same seed always plays the same match. */
-export function runMatch(seed: number, { maxTurns = MAX_TURNS }: RunOptions = {}): MatchResult {
+export function runMatch(seed: number, { maxTurns = MAX_TURNS, settings = {} }: RunOptions = {}): MatchResult {
   const a = randomDeck(seed >>> 0)
   const b = randomDeck(a.rngState)
-  let state = createMatch(a.deck, b.deck, seed)
+  let state = createMatch(a.deck, b.deck, seed, settings)
 
   const log: LogEntry[] = []
   const counts = emptyCounts()

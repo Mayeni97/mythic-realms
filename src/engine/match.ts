@@ -21,14 +21,22 @@ function assertDamageModeSupported(settings: Settings): void {
   }
 }
 
-function createPlayer(deck: CardInstance[], settings: Settings): PlayerState {
+/** Cards dealt to a player's opening hand. With extraCard or both, the second player gets one more. */
+function openingHandSizeFor(isSecondPlayer: boolean, settings: Settings): number {
+  const bonus = settings.secondPlayerBonus
+  const extra = isSecondPlayer && (bonus === 'extraCard' || bonus === 'both') ? 1 : 0
+  return settings.openingHandSize + extra
+}
+
+function createPlayer(deck: CardInstance[], settings: Settings, isSecondPlayer: boolean): PlayerState {
+  const handSize = openingHandSizeFor(isSecondPlayer, settings)
   return {
     hp: settings.startingHp,
     mana: 0,
     manaReserve: 0,
     turnsTaken: 0,
-    deck: deck.slice(settings.openingHandSize),
-    hand: deck.slice(0, settings.openingHandSize),
+    deck: deck.slice(handSize),
+    hand: deck.slice(0, handSize),
     creatures: [],
     traps: [],
     environment: null,
@@ -54,12 +62,13 @@ export function createMatch(
   const shuffledA = shuffle(toInstances(deckA, 1), seed >>> 0)
   const shuffledB = shuffle(toInstances(deckB, deckA.length + 1), shuffledA.state)
 
+  // Player 0 always goes first, so player 1 is the second player.
   const state: MatchState = {
     turn: 1,
     activePlayer: 0,
     firstPlayer: 0,
     phase: 'main',
-    players: [createPlayer(shuffledA.result, settings), createPlayer(shuffledB.result, settings)],
+    players: [createPlayer(shuffledA.result, settings, false), createPlayer(shuffledB.result, settings, true)],
     seed: seed >>> 0,
     rngState: shuffledB.state,
     winner: null,

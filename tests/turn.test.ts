@@ -14,7 +14,7 @@ describe('mana', () => {
     let state = newMatch()
     expect(state.players[0].mana).toBe(1) // player 0, turn 1
     state = passTurns(state, 1)
-    expect(state.players[1].mana).toBe(1) // player 1, their first turn
+    expect(state.players[1].mana).toBe(2) // player 1, their first turn, +1 from the default bonusManaTwoTurns
     state = passTurns(state, 1)
     expect(state.players[0].mana).toBe(2) // player 0, their second turn
   })
