@@ -92,8 +92,13 @@ function countAction(counts: MatchCounts, before: MatchState, player: PlayerInde
   }
 }
 
+export interface RunOptions {
+  /** A match must end within this many turns. Defaults to MAX_TURNS; tests lower it. */
+  maxTurns?: number
+}
+
 /** Build both decks from the seed and play the match out. The same seed always plays the same match. */
-export function runMatch(seed: number): MatchResult {
+export function runMatch(seed: number, { maxTurns = MAX_TURNS }: RunOptions = {}): MatchResult {
   const a = randomDeck(seed >>> 0)
   const b = randomDeck(a.rngState)
   let state = createMatch(a.deck, b.deck, seed)
@@ -116,7 +121,7 @@ export function runMatch(seed: number): MatchResult {
   if (opening.length > 0) return fail(opening)
 
   while (state.phase !== 'gameOver') {
-    if (state.turn > MAX_TURNS) return fail([`The match did not end within ${MAX_TURNS} turns`])
+    if (state.turn > maxTurns) return fail([`The match did not end within ${maxTurns} turns`])
 
     const before = state
     const player = actorOf(before)
@@ -134,6 +139,10 @@ export function runMatch(seed: number): MatchResult {
     const problems = checkInvariants(before, state)
     if (problems.length > 0) return fail(problems)
   }
+
+  // The endTurn that moves past the limit can also end the match, for example
+  // with an environment's start of turn damage, so check the turn once more.
+  if (state.turn > maxTurns) return fail([`The match ended on turn ${state.turn}, past the ${maxTurns} turn limit`])
 
   // Once the match is over, the CPU must stop and the engine must refuse any action.
   if (playCpuAction(state) !== null) return fail(['The CPU still found a move after the match was over'])
