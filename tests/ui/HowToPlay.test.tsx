@@ -4,8 +4,8 @@
 // It also checks the guide against the engine, so a rule change that leaves the
 // guide's text behind fails here.
 
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   DEFAULT_SETTINGS,
   MAX_COPIES,
@@ -18,6 +18,7 @@ import {
   type MatchState,
 } from '../../src/engine'
 import { Battle } from '../../src/ui/Battle'
+import { GUIDE_SECTIONS } from '../../src/ui/guideText'
 import { HowToPlay } from '../../src/ui/HowToPlay'
 import { clearGuideSeen, hasSeenGuide, markGuideSeen } from '../../src/ui/guideStorage'
 import { newBattle } from '../../src/ui/matchSetup'
@@ -91,6 +92,17 @@ describe('How to Play guide', () => {
 
     expect(guide()).toBeNull()
     expect(document.activeElement).toBe(guideButton)
+  })
+
+  it('focuses Close without scrolling to it, so the long guide opens at the top', () => {
+    const focus = vi.spyOn(HTMLElement.prototype, 'focus')
+    render(<HowToPlay onClose={() => {}} />)
+    const close = screen.getByRole('button', { name: 'Close' })
+
+    expect(document.activeElement).toBe(close)
+    const closeCalls = focus.mock.contexts.flatMap((element, i) => (element === close ? [focus.mock.calls[i]] : []))
+    expect(closeCalls).toEqual([[{ preventScroll: true }]])
+    focus.mockRestore()
   })
 
   it('puts focus on End turn when closed on your own turn', () => {
@@ -204,6 +216,34 @@ describe('How to Play guide matches the engine', () => {
     expect(text).toContain('Cinder Wolf and Young Sea Serpent into Steam Hydra')
     expect(text).toContain('Grave Call brings back the most recent one costing 4 or less')
     expect(text).toContain('Serene Lake → Frozen Lake and Sunlit Sanctum → Radiant Cathedral')
+  })
+
+  it('covers evolving straight away, which the battle screen does when there is no choice to make', () => {
+    // The guide: the steps for evolving mention the instant case, and the choices for the other cases.
+    const how = GUIDE_SECTIONS.flatMap((s) => s.entries).find((e) => e.name === 'Evolving')!.how!
+    expect(how).toMatch(/straight away|at once|immediately/i)
+    expect(how).toMatch(/only one creature/i)
+    expect(how).toMatch(/afford the full cost/i)
+    expect(how).toContain('Play at full cost')
+
+    // The battle screen: one Young Fire Drake on the board, and 2 mana is too little for Fire Drake's
+    // full cost, so clicking Fire Drake evolves at once: no creature to pick, no full cost button.
+    markGuideSeen()
+    const state = newBattle()
+    state.players[0].mana = 2
+    state.players[0].manaReserve = 0
+    placeCreature(state, 0, getCard('fire-young-fire-drake'))
+    const drake = getCard('fire-fire-drake')
+    expect(drake.cost).toBeGreaterThan(2)
+    giveToHand(state, 0, drake)
+    const { container } = render(<Battle initialState={state} />)
+
+    const inHand = [...container.querySelectorAll('.hand .card')].find((c) => c.textContent!.includes(drake.name))!
+    fireEvent.click(inHand)
+
+    const playerSide = within(screen.getByRole('region', { name: 'Player' }))
+    expect(playerSide.getByText(drake.name)).toBeDefined()
+    expect(screen.queryByRole('button', { name: /Play at full cost/ })).toBeNull()
   })
 
   it('points to the Report a bug link', () => {

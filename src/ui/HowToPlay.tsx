@@ -1,9 +1,10 @@
 // The How to Play guide: a modal popup with the rules, grouped into short
 // sections (the text is in guideText.ts). Close gets keyboard focus when it
-// opens, Tab stays inside it, Escape or Close shuts it, and Battle makes the
-// board behind it inert (like the victory screen).
+// opens, without scrolling to it, so the guide opens at the top. Tab stays
+// inside it, Escape or Close shuts it, and Battle makes the board behind it
+// inert (like the victory screen).
 
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { keepFocusInside } from './focusTrap'
 import { GUIDE_SECTIONS } from './guideText'
 
@@ -12,6 +13,13 @@ export interface HowToPlayProps {
 }
 
 export function HowToPlay({ onClose }: HowToPlayProps) {
+  // Focus Close for keyboard players, but don't scroll to it: it is at the
+  // bottom of a long guide, and players should start reading at Basics.
+  const closeRef = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    closeRef.current?.focus({ preventScroll: true })
+  }, [])
+
   // Escape closes the guide wherever focus is.
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -39,7 +47,7 @@ export function HowToPlay({ onClose }: HowToPlayProps) {
             </ul>
           </section>
         ))}
-        <button type="button" onClick={onClose} autoFocus>
+        <button type="button" onClick={onClose} ref={closeRef}>
           Close
         </button>
       </div>
