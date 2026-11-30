@@ -166,6 +166,23 @@ describe('deck builder', () => {
   })
 })
 
+describe('saved packs', () => {
+  it('opens the app with an empty deck when a saved deck entry is not a card id', () => {
+    const session = finishedSession()
+    saveSavedPacks({ session, deck: keptPool(session).slice(0, 3) })
+    const key = 'mythic-realms:packs'
+    const data = JSON.parse(window.localStorage.getItem(key)!)
+    // An object whose toString is null can't be turned into text with String().
+    data.deck[1] = { toString: null }
+    window.localStorage.setItem(key, JSON.stringify(data))
+
+    expect(loadSavedPacks()?.deck).toEqual([])
+    render(<App />)
+    fireEvent.click(button('Open packs'))
+    expect(screen.getByRole('heading', { name: 'Deck: 0 / 40' })).toBeDefined()
+  })
+})
+
 describe('victory screen after a pack match', () => {
   it('offers Same deck and New packs', () => {
     const onPlayAgain = vi.fn()

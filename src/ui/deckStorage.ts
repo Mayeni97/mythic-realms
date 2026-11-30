@@ -49,17 +49,19 @@ export function loadSavedPacks(): SavedPacks | null {
   return { session, deck: deckFromIds(raw.deck, keptPool(session)) }
 }
 
-/** Rebuild a saved deck, or an empty one if any card in it isn't in the pool. */
+/** Rebuild a saved deck, or an empty one if any entry isn't a card id string, or isn't in the pool. */
 function deckFromIds(ids: unknown, pool: readonly Card[]): Card[] {
   if (!Array.isArray(ids)) return []
   const left = new Map<string, number>()
   for (const card of pool) left.set(card.id, (left.get(card.id) ?? 0) + 1)
   const deck: Card[] = []
   for (const id of ids) {
-    const count = left.get(String(id)) ?? 0
+    // Anything that isn't a card id string (an object, say) means the save is broken.
+    if (typeof id !== 'string') return []
+    const count = left.get(id) ?? 0
     if (count === 0) return []
-    left.set(String(id), count - 1)
-    deck.push(getCard(String(id)))
+    left.set(id, count - 1)
+    deck.push(getCard(id))
   }
   return deck
 }
