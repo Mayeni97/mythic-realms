@@ -254,7 +254,7 @@ describe('deck builder and fusion cards', () => {
       }
     }
     // The rule must not keep fusion cards out of decks altogether. Fusion cards are a small
-    // share of the pool (3 of 81 cards), so only a few decks hold one.
+    // share of the pool (3 of 101 cards), so only a few decks hold one.
     expect(decksWithFusion).toBeGreaterThan(10)
   })
 

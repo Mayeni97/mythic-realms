@@ -49,8 +49,8 @@ export function elementsOf(choice: ElementChoice): readonly Element[] {
 
 /**
  * True if a card belongs to any of the elements. A fusion card also belongs to
- * the elements of its two materials, so every element has at least one card
- * for the rare slot (Wind has no Rare card of its own).
+ * the elements of its two materials, so a fusion card can fill the rare slot
+ * for either of its materials' elements.
  */
 export function fitsElements(card: Card, elements: readonly Element[], cards: readonly Card[] = STARTER_CARDS): boolean {
   if (elements.includes(card.element)) return true

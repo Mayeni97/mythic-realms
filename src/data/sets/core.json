@@ -2160,5 +2160,554 @@
     "artFile": "",
     "hpBonus": 1,
     "defenseBonus": 1
+  },
+  {
+    "id": "earth-mossling",
+    "set": "core",
+    "name": "Mossling",
+    "type": "creature",
+    "cost": 1,
+    "element": "Earth",
+    "rarity": "Common",
+    "family": "Plant",
+    "hp": 2,
+    "attack": 1,
+    "defense": 0,
+    "keywords": [
+      "Guard"
+    ],
+    "effectText": "Protects its allies from attack.",
+    "effects": [],
+    "evolvesFrom": "",
+    "fusionOf": [],
+    "artPrompt": "A small moss covered creature with pebble eyes huddled in a forest hollow, fantasy card art",
+    "artStatus": "placeholder",
+    "artFile": ""
+  },
+  {
+    "id": "earth-burrowing-mole",
+    "set": "core",
+    "name": "Burrowing Mole",
+    "type": "creature",
+    "cost": 2,
+    "element": "Earth",
+    "rarity": "Common",
+    "family": "Beast",
+    "hp": 3,
+    "attack": 2,
+    "defense": 1,
+    "keywords": [],
+    "effectText": "",
+    "effects": [],
+    "evolvesFrom": "",
+    "fusionOf": [],
+    "artPrompt": "A stout mole with stone hard claws bursting up through the soil, fantasy card art",
+    "artStatus": "placeholder",
+    "artFile": ""
+  },
+  {
+    "id": "earth-crystal-guardian",
+    "set": "core",
+    "name": "Crystal Guardian",
+    "type": "creature",
+    "cost": 3,
+    "element": "Earth",
+    "rarity": "Uncommon",
+    "family": "Golem",
+    "hp": 3,
+    "attack": 2,
+    "defense": 2,
+    "keywords": [],
+    "effectText": "",
+    "effects": [
+      {
+        "trigger": "onSummon",
+        "action": "restoreDefense",
+        "target": "allFriendlyCreatures",
+        "amount": 1
+      }
+    ],
+    "evolvesFrom": "",
+    "fusionOf": [],
+    "artPrompt": "A golem of glittering quartz crystals raising a shimmering barrier over its allies, fantasy card art",
+    "artStatus": "placeholder",
+    "artFile": ""
+  },
+  {
+    "id": "earth-ironbark-treant",
+    "set": "core",
+    "name": "Ironbark Treant",
+    "type": "creature",
+    "cost": 4,
+    "element": "Earth",
+    "rarity": "Common",
+    "family": "Treant",
+    "hp": 6,
+    "attack": 2,
+    "defense": 3,
+    "keywords": [
+      "Guard"
+    ],
+    "effectText": "Protects its allies from attack.",
+    "effects": [
+      {
+        "trigger": "startOfTurn",
+        "action": "heal",
+        "target": "self",
+        "amount": 1
+      }
+    ],
+    "evolvesFrom": "",
+    "fusionOf": [],
+    "artPrompt": "A towering treant with iron gray bark and roots gripping the earth, fantasy card art",
+    "artStatus": "placeholder",
+    "artFile": ""
+  },
+  {
+    "id": "earth-earthshaker-colossus",
+    "set": "core",
+    "name": "Earthshaker Colossus",
+    "type": "creature",
+    "cost": 6,
+    "element": "Earth",
+    "rarity": "Rare",
+    "family": "Giant",
+    "hp": 9,
+    "attack": 5,
+    "defense": 5,
+    "keywords": [
+      "Guard"
+    ],
+    "effectText": "Protects its allies from attack.",
+    "effects": [
+      {
+        "trigger": "onSummon",
+        "action": "dealDamage",
+        "target": "allEnemyCreatures",
+        "amount": 1
+      }
+    ],
+    "evolvesFrom": "",
+    "fusionOf": [],
+    "artPrompt": "A colossal stone giant stamping the ground and sending shockwaves across a valley, fantasy card art",
+    "artStatus": "placeholder",
+    "artFile": ""
+  },
+  {
+    "id": "earth-stoneskin",
+    "set": "core",
+    "name": "Stoneskin",
+    "type": "spell",
+    "cost": 1,
+    "element": "Earth",
+    "rarity": "Common",
+    "family": "Spell",
+    "keywords": [],
+    "effectText": "",
+    "effects": [
+      {
+        "trigger": "onCast",
+        "action": "restoreDefense",
+        "target": "allFriendlyCreatures",
+        "amount": 2
+      }
+    ],
+    "evolvesFrom": "",
+    "fusionOf": [],
+    "artPrompt": "Warriors' skin hardening into gray stone under a glowing rune, fantasy card art",
+    "artStatus": "placeholder",
+    "artFile": ""
+  },
+  {
+    "id": "earth-earthquake",
+    "set": "core",
+    "name": "Earthquake",
+    "type": "spell",
+    "cost": 4,
+    "element": "Earth",
+    "rarity": "Common",
+    "family": "Spell",
+    "keywords": [],
+    "effectText": "",
+    "effects": [
+      {
+        "trigger": "onCast",
+        "action": "dealDamage",
+        "target": "allEnemyCreatures",
+        "amount": 2
+      },
+      {
+        "trigger": "onCast",
+        "action": "heal",
+        "target": "allFriendlyCreatures",
+        "amount": 2
+      }
+    ],
+    "evolvesFrom": "",
+    "fusionOf": [],
+    "artPrompt": "The ground splitting open in a violent earthquake while green light mends allies, fantasy card art",
+    "artStatus": "placeholder",
+    "artFile": ""
+  },
+  {
+    "id": "earth-quicksand",
+    "set": "core",
+    "name": "Quicksand",
+    "type": "trap",
+    "cost": 3,
+    "element": "Earth",
+    "rarity": "Common",
+    "family": "Trap",
+    "keywords": [],
+    "effectText": "",
+    "effects": [
+      {
+        "trigger": "onEnemySummon",
+        "action": "dealDamage",
+        "target": "triggeringCreature",
+        "amount": 5
+      },
+      {
+        "trigger": "onEnemySummon",
+        "action": "restoreDefense",
+        "target": "allFriendlyCreatures",
+        "amount": 1
+      }
+    ],
+    "evolvesFrom": "",
+    "fusionOf": [],
+    "artPrompt": "A creature sinking into a churning pool of golden quicksand, fantasy card art",
+    "artStatus": "placeholder",
+    "artFile": ""
+  },
+  {
+    "id": "earth-bark-shield",
+    "set": "core",
+    "name": "Bark Shield",
+    "type": "equipment",
+    "cost": 2,
+    "element": "Earth",
+    "rarity": "Common",
+    "family": "Equipment",
+    "keywords": [],
+    "effectText": "",
+    "effects": [],
+    "evolvesFrom": "",
+    "fusionOf": [],
+    "artPrompt": "A round shield made of thick living bark with sprouting leaves, fantasy card art",
+    "artStatus": "placeholder",
+    "artFile": "",
+    "hpBonus": 2,
+    "defenseBonus": 3
+  },
+  {
+    "id": "earth-crystal-caverns",
+    "set": "core",
+    "name": "Crystal Caverns",
+    "type": "environment",
+    "cost": 4,
+    "element": "Earth",
+    "rarity": "Uncommon",
+    "family": "Environment",
+    "keywords": [],
+    "effectText": "",
+    "effects": [
+      {
+        "trigger": "startOfTurn",
+        "action": "restoreDefense",
+        "target": "allFriendlyCreatures",
+        "amount": 1
+      }
+    ],
+    "evolvesFrom": "",
+    "fusionOf": [],
+    "artPrompt": "A vast underground cavern of towering glowing crystals, fantasy card art",
+    "artStatus": "placeholder",
+    "artFile": "",
+    "hpBonus": 1,
+    "defenseBonus": 2
+  },
+  {
+    "id": "wind-zephyr-wisp",
+    "set": "core",
+    "name": "Zephyr Wisp",
+    "type": "creature",
+    "cost": 1,
+    "element": "Wind",
+    "rarity": "Common",
+    "family": "Elemental",
+    "hp": 1,
+    "attack": 1,
+    "defense": 0,
+    "keywords": [
+      "Flying"
+    ],
+    "effectText": "Flies over the battlefield.",
+    "effects": [
+      {
+        "trigger": "onSummon",
+        "action": "dealDamage",
+        "target": "enemyPlayer",
+        "amount": 1
+      }
+    ],
+    "evolvesFrom": "",
+    "fusionOf": [],
+    "artPrompt": "A tiny swirling wisp of pale wind with sparkling eyes, fantasy card art",
+    "artStatus": "placeholder",
+    "artFile": ""
+  },
+  {
+    "id": "wind-cloud-fox",
+    "set": "core",
+    "name": "Cloud Fox",
+    "type": "creature",
+    "cost": 2,
+    "element": "Wind",
+    "rarity": "Common",
+    "family": "Beast",
+    "hp": 2,
+    "attack": 2,
+    "defense": 0,
+    "keywords": [
+      "Flying"
+    ],
+    "effectText": "Flies over the battlefield.",
+    "effects": [
+      {
+        "trigger": "onSummon",
+        "action": "drawCards",
+        "target": "ownerPlayer",
+        "amount": 1
+      }
+    ],
+    "evolvesFrom": "",
+    "fusionOf": [],
+    "artPrompt": "A fluffy white fox leaping between clouds with a tail of mist, fantasy card art",
+    "artStatus": "placeholder",
+    "artFile": ""
+  },
+  {
+    "id": "wind-harpy",
+    "set": "core",
+    "name": "Harpy",
+    "type": "creature",
+    "cost": 3,
+    "element": "Wind",
+    "rarity": "Common",
+    "family": "Harpy",
+    "hp": 3,
+    "attack": 4,
+    "defense": 1,
+    "keywords": [
+      "Flying"
+    ],
+    "effectText": "Flies over the battlefield.",
+    "effects": [],
+    "evolvesFrom": "",
+    "fusionOf": [],
+    "artPrompt": "A fierce harpy with storm gray wings diving from a cliff, fantasy card art",
+    "artStatus": "placeholder",
+    "artFile": ""
+  },
+  {
+    "id": "wind-cyclone-djinn",
+    "set": "core",
+    "name": "Cyclone Djinn",
+    "type": "creature",
+    "cost": 4,
+    "element": "Wind",
+    "rarity": "Uncommon",
+    "family": "Elemental",
+    "hp": 4,
+    "attack": 5,
+    "defense": 1,
+    "keywords": [
+      "Flying"
+    ],
+    "effectText": "Flies over the battlefield.",
+    "effects": [
+      {
+        "trigger": "onSummon",
+        "action": "drawCards",
+        "target": "ownerPlayer",
+        "amount": 1
+      }
+    ],
+    "evolvesFrom": "",
+    "fusionOf": [],
+    "artPrompt": "A djinn whose lower body is a spinning cyclone, arms crossed above the clouds, fantasy card art",
+    "artStatus": "placeholder",
+    "artFile": ""
+  },
+  {
+    "id": "wind-tempest-dragon",
+    "set": "core",
+    "name": "Tempest Dragon",
+    "type": "creature",
+    "cost": 6,
+    "element": "Wind",
+    "rarity": "Rare",
+    "family": "Dragon",
+    "hp": 7,
+    "attack": 8,
+    "defense": 2,
+    "keywords": [
+      "Flying"
+    ],
+    "effectText": "Flies over the battlefield.",
+    "effects": [
+      {
+        "trigger": "onSummon",
+        "action": "dealDamage",
+        "target": "randomEnemyCreature",
+        "amount": 3
+      }
+    ],
+    "evolvesFrom": "",
+    "fusionOf": [],
+    "artPrompt": "A sleek silver dragon riding a thunderstorm, lightning crackling along its wings, fantasy card art",
+    "artStatus": "placeholder",
+    "artFile": ""
+  },
+  {
+    "id": "wind-gust",
+    "set": "core",
+    "name": "Gust",
+    "type": "spell",
+    "cost": 1,
+    "element": "Wind",
+    "rarity": "Common",
+    "family": "Spell",
+    "keywords": [],
+    "effectText": "",
+    "effects": [
+      {
+        "trigger": "onCast",
+        "action": "dealDamage",
+        "target": "randomEnemyCreature",
+        "amount": 1
+      },
+      {
+        "trigger": "onCast",
+        "action": "drawCards",
+        "target": "ownerPlayer",
+        "amount": 1
+      }
+    ],
+    "evolvesFrom": "",
+    "fusionOf": [],
+    "artPrompt": "A sharp gust of wind scattering leaves and knocking a creature off balance, fantasy card art",
+    "artStatus": "placeholder",
+    "artFile": ""
+  },
+  {
+    "id": "wind-cyclone",
+    "set": "core",
+    "name": "Cyclone",
+    "type": "spell",
+    "cost": 3,
+    "element": "Wind",
+    "rarity": "Common",
+    "family": "Spell",
+    "keywords": [],
+    "effectText": "",
+    "effects": [
+      {
+        "trigger": "onCast",
+        "action": "dealDamage",
+        "target": "allEnemyCreatures",
+        "amount": 2
+      },
+      {
+        "trigger": "onCast",
+        "action": "drawCards",
+        "target": "ownerPlayer",
+        "amount": 1
+      }
+    ],
+    "evolvesFrom": "",
+    "fusionOf": [],
+    "artPrompt": "A huge cyclone tearing across a battlefield, fantasy card art",
+    "artStatus": "placeholder",
+    "artFile": ""
+  },
+  {
+    "id": "wind-updraft",
+    "set": "core",
+    "name": "Updraft",
+    "type": "trap",
+    "cost": 3,
+    "element": "Wind",
+    "rarity": "Common",
+    "family": "Trap",
+    "keywords": [],
+    "effectText": "",
+    "effects": [
+      {
+        "trigger": "onEnemyAttack",
+        "action": "cancelAttack",
+        "target": "triggeringCreature",
+        "amount": 1
+      },
+      {
+        "trigger": "onEnemyAttack",
+        "action": "drawCards",
+        "target": "ownerPlayer",
+        "amount": 2
+      }
+    ],
+    "evolvesFrom": "",
+    "fusionOf": [],
+    "artPrompt": "A sudden updraft lifting a charging creature helplessly into the air, fantasy card art",
+    "artStatus": "placeholder",
+    "artFile": ""
+  },
+  {
+    "id": "wind-feathered-cloak",
+    "set": "core",
+    "name": "Feathered Cloak",
+    "type": "equipment",
+    "cost": 2,
+    "element": "Wind",
+    "rarity": "Common",
+    "family": "Equipment",
+    "keywords": [],
+    "effectText": "",
+    "effects": [
+      {
+        "trigger": "onDeath",
+        "action": "drawCards",
+        "target": "ownerPlayer",
+        "amount": 1
+      }
+    ],
+    "evolvesFrom": "",
+    "fusionOf": [],
+    "artPrompt": "A flowing cloak woven from white and gray feathers, fantasy card art",
+    "artStatus": "placeholder",
+    "artFile": "",
+    "hpBonus": 1,
+    "attackBonus": 2
+  },
+  {
+    "id": "wind-skyward-peaks",
+    "set": "core",
+    "name": "Skyward Peaks",
+    "type": "environment",
+    "cost": 2,
+    "element": "Wind",
+    "rarity": "Uncommon",
+    "family": "Environment",
+    "keywords": [],
+    "effectText": "",
+    "effects": [],
+    "evolvesFrom": "",
+    "fusionOf": [],
+    "artPrompt": "Snowy mountain peaks above the clouds under a bright windy sky, fantasy card art",
+    "artStatus": "placeholder",
+    "artFile": "",
+    "hpBonus": 1,
+    "attackBonus": 1
   }
 ]

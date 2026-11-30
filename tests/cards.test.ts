@@ -65,15 +65,15 @@ function goodTrap(overrides: Record<string, unknown> = {}): Record<string, unkno
 }
 
 describe('starter card set', () => {
-  it('has 81 cards: 43 creatures (3 of them fusions), 12 spells, 8 traps, 8 equipment and 10 environments', () => {
-    expect(STARTER_CARDS).toHaveLength(81)
-    expect(CREATURES).toHaveLength(43)
-    expect(BASE_CREATURES).toHaveLength(40)
+  it('has 101 cards: 53 creatures (3 of them fusions), 16 spells, 10 traps, 10 equipment and 12 environments', () => {
+    expect(STARTER_CARDS).toHaveLength(101)
+    expect(CREATURES).toHaveLength(53)
+    expect(BASE_CREATURES).toHaveLength(50)
     expect(FUSIONS).toHaveLength(3)
-    expect(SPELLS).toHaveLength(12)
-    expect(TRAPS).toHaveLength(8)
-    expect(EQUIPMENT).toHaveLength(8)
-    expect(ENVIRONMENTS).toHaveLength(10)
+    expect(SPELLS).toHaveLength(16)
+    expect(TRAPS).toHaveLength(10)
+    expect(EQUIPMENT).toHaveLength(10)
+    expect(ENVIRONMENTS).toHaveLength(12)
   })
 
   it('has one base environment per element costing 2 to 4, plus 2 upgrades of the same element', () => {
@@ -147,9 +147,9 @@ describe('starter card set', () => {
     }
   })
 
-  it('gives 16 base creatures effects, covering every element', () => {
+  it('gives 23 base creatures effects, covering every element', () => {
     const withEffects = BASE_CREATURES.filter((c) => c.effects.length > 0)
-    expect(withEffects).toHaveLength(16)
+    expect(withEffects).toHaveLength(23)
     expect(new Set(withEffects.map((c) => c.element)).size).toBe(6)
   })
 
