@@ -24,7 +24,7 @@ Ideas to look at once the basic building blocks are done (after Milestone F). No
 - [ ] Three.js showpiece moments later: 3D pack opening or evolution and fusion effects.
 
 ## Testing
-- [ ] Simulator: npm run simulate plays 1,000 seeded CPU vs CPU matches, checks invariants after every action (never stuck, stats within limits, every match ends within 100 turns), saves the seed of any failure, and writes reports/balance.md with win rates, game length, win rate per card and how often effects and traps fire. Run after F2.
+- [x] Simulator: npm run simulate plays 1,000 seeded CPU vs CPU matches, checks invariants after every action (never stuck, stats within limits, every match ends within 100 turns), saves the seed of any failure, and writes reports/balance.md with win rates, game length, win rate per card and how often effects and traps fire. Run after F2.
 - [ ] CI checks: GitHub Actions runs tests, lint and build on every pull request, with branch protection on main. The simulator runs 200 matches per pull request and 1,000 every night.
 - [ ] Watch mode: CPU plays CPU on screen, for testing and balance checks.
 
