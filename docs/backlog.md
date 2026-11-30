@@ -8,6 +8,7 @@ Ideas to look at once the basic building blocks are done (after Milestone F). No
 - Compact cards on the board: art plus HP, ATK and DEF only. Hovering or tapping a card fades in a large, see-through preview over the side of the board; it fades out when you move away.
 - [ ] Better opening hands: (1) a mulligan at match start, where each player may shuffle their hand back once and draw a fresh 7, with the CPU deciding the same way; (2) the random deck builder guarantees at least 8 cards costing 1 or 2, so turn 1 is rarely dead. Rerun the simulator afterwards, since this may change the first player win rate.
 - [ ] Fusion is rarely played: fusion cards reach about 10% of simulated decks and win 44–50% when they do. Measure how often both materials are on the board together, then consider making the CPU hold materials instead of evolving them, or letting the deck builder add a fusion card's materials with it. Recheck after F3 deck building.
+- [ ] Grow the card pool: at least 20 cards per element (currently about 10), including a Rare for every element, so packs feel varied and single element decks become possible. Check every new card against the power budget and rerun the simulator.
 
 ## Screen and UI
 - [ ] Battle screen v2 (reference: an arena style layout, in our own style):
