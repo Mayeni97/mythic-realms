@@ -198,7 +198,7 @@ function errorText(err: unknown): string {
   return err instanceof Error ? err.message : String(err)
 }
 
-interface PlayOptions {
+export interface PlayOptions {
   seed: number
   decks: [Card[], Card[]]
   settings: Partial<Settings>
@@ -214,8 +214,11 @@ interface Step {
   result: ActionResult
 }
 
-/** Play a match out with the given decks and players, checking every invariant after each action. */
-function playMatch({ seed, decks, settings, controllers, maxTurns, illegalMoves = false }: PlayOptions): MatchResult {
+/**
+ * Play a match out with the given decks and players, checking every invariant after each action.
+ * runMatch and runFuzzMatch build decks from a seed and call this; tests call it with hand-built decks.
+ */
+export function playMatch({ seed, decks, settings, controllers, maxTurns, illegalMoves = false }: PlayOptions): MatchResult {
   const log: LogEntry[] = []
   const counts = emptyCounts()
   let state: MatchState | null = null

@@ -2709,5 +2709,580 @@
     "artFile": "",
     "hpBonus": 1,
     "attackBonus": 1
+  },
+  {
+    "id": "light-lantern-sprite",
+    "set": "core",
+    "name": "Lantern Sprite",
+    "type": "creature",
+    "cost": 1,
+    "element": "Light",
+    "rarity": "Common",
+    "family": "Sprite",
+    "hp": 1,
+    "attack": 1,
+    "defense": 0,
+    "keywords": [
+      "Flying"
+    ],
+    "effectText": "Flies over the battlefield.",
+    "effects": [
+      {
+        "trigger": "onSummon",
+        "action": "heal",
+        "target": "ownerPlayer",
+        "amount": 1
+      }
+    ],
+    "evolvesFrom": "",
+    "fusionOf": [],
+    "artPrompt": "A tiny winged sprite carrying a glowing lantern through the dusk, fantasy card art",
+    "artStatus": "placeholder",
+    "artFile": ""
+  },
+  {
+    "id": "light-temple-guard",
+    "set": "core",
+    "name": "Temple Guard",
+    "type": "creature",
+    "cost": 2,
+    "element": "Light",
+    "rarity": "Common",
+    "family": "Knight",
+    "hp": 3,
+    "attack": 1,
+    "defense": 2,
+    "keywords": [
+      "Guard"
+    ],
+    "effectText": "Protects its allies from attack.",
+    "effects": [],
+    "evolvesFrom": "",
+    "fusionOf": [],
+    "artPrompt": "A temple guard in white and gold armor holding a tall shield at a sunlit gate, fantasy card art",
+    "artStatus": "placeholder",
+    "artFile": ""
+  },
+  {
+    "id": "light-sunpriest",
+    "set": "core",
+    "name": "Sunpriest",
+    "type": "creature",
+    "cost": 3,
+    "element": "Light",
+    "rarity": "Common",
+    "family": "Cleric",
+    "hp": 3,
+    "attack": 2,
+    "defense": 1,
+    "keywords": [],
+    "effectText": "",
+    "effects": [
+      {
+        "trigger": "onSummon",
+        "action": "heal",
+        "target": "allFriendlyCreatures",
+        "amount": 1
+      },
+      {
+        "trigger": "onSummon",
+        "action": "heal",
+        "target": "ownerPlayer",
+        "amount": 1
+      }
+    ],
+    "evolvesFrom": "",
+    "fusionOf": [],
+    "artPrompt": "A priest in golden robes raising a sun shaped staff that bathes allies in light, fantasy card art",
+    "artStatus": "placeholder",
+    "artFile": ""
+  },
+  {
+    "id": "light-lightbringer-knight",
+    "set": "core",
+    "name": "Lightbringer Knight",
+    "type": "creature",
+    "cost": 4,
+    "element": "Light",
+    "rarity": "Uncommon",
+    "family": "Knight",
+    "hp": 5,
+    "attack": 3,
+    "defense": 3,
+    "keywords": [
+      "Guard"
+    ],
+    "effectText": "Protects its allies from attack.",
+    "effects": [
+      {
+        "trigger": "startOfTurn",
+        "action": "heal",
+        "target": "ownerPlayer",
+        "amount": 1
+      }
+    ],
+    "evolvesFrom": "",
+    "fusionOf": [],
+    "artPrompt": "A radiant knight with a glowing shield standing guard at dawn, fantasy card art",
+    "artStatus": "placeholder",
+    "artFile": ""
+  },
+  {
+    "id": "light-celestial-lion",
+    "set": "core",
+    "name": "Celestial Lion",
+    "type": "creature",
+    "cost": 5,
+    "element": "Light",
+    "rarity": "Rare",
+    "family": "Beast",
+    "hp": 7,
+    "attack": 6,
+    "defense": 2,
+    "keywords": [],
+    "effectText": "",
+    "effects": [
+      {
+        "trigger": "onSummon",
+        "action": "heal",
+        "target": "allFriendlyCreatures",
+        "amount": 1
+      }
+    ],
+    "evolvesFrom": "",
+    "fusionOf": [],
+    "artPrompt": "A majestic white lion with a mane of golden light roaring on a cloud, fantasy card art",
+    "artStatus": "placeholder",
+    "artFile": ""
+  },
+  {
+    "id": "light-blessing",
+    "set": "core",
+    "name": "Blessing",
+    "type": "spell",
+    "cost": 1,
+    "element": "Light",
+    "rarity": "Common",
+    "family": "Spell",
+    "keywords": [],
+    "effectText": "",
+    "effects": [
+      {
+        "trigger": "onCast",
+        "action": "heal",
+        "target": "ownerPlayer",
+        "amount": 3
+      }
+    ],
+    "evolvesFrom": "",
+    "fusionOf": [],
+    "artPrompt": "Soft golden light falling from the sky onto open hands, fantasy card art",
+    "artStatus": "placeholder",
+    "artFile": ""
+  },
+  {
+    "id": "light-smite",
+    "set": "core",
+    "name": "Smite",
+    "type": "spell",
+    "cost": 3,
+    "element": "Light",
+    "rarity": "Common",
+    "family": "Spell",
+    "keywords": [],
+    "effectText": "",
+    "effects": [
+      {
+        "trigger": "onCast",
+        "action": "dealDamage",
+        "target": "randomEnemyCreature",
+        "amount": 4
+      },
+      {
+        "trigger": "onCast",
+        "action": "heal",
+        "target": "ownerPlayer",
+        "amount": 3
+      }
+    ],
+    "evolvesFrom": "",
+    "fusionOf": [],
+    "artPrompt": "A pillar of holy light crashing down on a dark creature, fantasy card art",
+    "artStatus": "placeholder",
+    "artFile": ""
+  },
+  {
+    "id": "light-sanctuary-seal",
+    "set": "core",
+    "name": "Sanctuary Seal",
+    "type": "trap",
+    "cost": 3,
+    "element": "Light",
+    "rarity": "Common",
+    "family": "Trap",
+    "keywords": [],
+    "effectText": "",
+    "effects": [
+      {
+        "trigger": "onEnemyAttack",
+        "action": "cancelAttack",
+        "target": "triggeringCreature",
+        "amount": 1
+      },
+      {
+        "trigger": "onEnemyAttack",
+        "action": "heal",
+        "target": "ownerPlayer",
+        "amount": 3
+      }
+    ],
+    "evolvesFrom": "",
+    "fusionOf": [],
+    "artPrompt": "A glowing golden seal on the ground stopping a charging creature in its tracks, fantasy card art",
+    "artStatus": "placeholder",
+    "artFile": ""
+  },
+  {
+    "id": "light-blessed-mail",
+    "set": "core",
+    "name": "Blessed Mail",
+    "type": "equipment",
+    "cost": 2,
+    "element": "Light",
+    "rarity": "Common",
+    "family": "Equipment",
+    "keywords": [],
+    "effectText": "",
+    "effects": [
+      {
+        "trigger": "startOfTurn",
+        "action": "heal",
+        "target": "ownerPlayer",
+        "amount": 1
+      }
+    ],
+    "evolvesFrom": "",
+    "fusionOf": [],
+    "artPrompt": "A suit of shining silver chainmail etched with glowing holy runes, fantasy card art",
+    "artStatus": "placeholder",
+    "artFile": "",
+    "hpBonus": 2,
+    "defenseBonus": 1
+  },
+  {
+    "id": "light-hall-of-dawn",
+    "set": "core",
+    "name": "Hall of Dawn",
+    "type": "environment",
+    "cost": 3,
+    "element": "Light",
+    "rarity": "Uncommon",
+    "family": "Environment",
+    "keywords": [],
+    "effectText": "",
+    "effects": [
+      {
+        "trigger": "startOfTurn",
+        "action": "heal",
+        "target": "ownerPlayer",
+        "amount": 2
+      }
+    ],
+    "evolvesFrom": "",
+    "fusionOf": [],
+    "artPrompt": "A marble hall with tall windows letting in the first rays of dawn, fantasy card art",
+    "artStatus": "placeholder",
+    "artFile": "",
+    "hpBonus": 1
+  },
+  {
+    "id": "shadow-shade-rat",
+    "set": "core",
+    "name": "Shade Rat",
+    "type": "creature",
+    "cost": 1,
+    "element": "Shadow",
+    "rarity": "Common",
+    "family": "Beast",
+    "hp": 1,
+    "attack": 2,
+    "defense": 0,
+    "keywords": [
+      "Charge"
+    ],
+    "effectText": "Can attack the turn it is summoned.",
+    "effects": [],
+    "evolvesFrom": "",
+    "fusionOf": [],
+    "artPrompt": "A scrawny rat made of living shadow with glowing violet eyes, fantasy card art",
+    "artStatus": "placeholder",
+    "artFile": ""
+  },
+  {
+    "id": "shadow-grave-ghoul",
+    "set": "core",
+    "name": "Grave Ghoul",
+    "type": "creature",
+    "cost": 2,
+    "element": "Shadow",
+    "rarity": "Common",
+    "family": "Undead",
+    "hp": 2,
+    "attack": 3,
+    "defense": 0,
+    "keywords": [],
+    "effectText": "",
+    "effects": [
+      {
+        "trigger": "onDeath",
+        "action": "dealDamage",
+        "target": "randomEnemyCreature",
+        "amount": 1
+      }
+    ],
+    "evolvesFrom": "",
+    "fusionOf": [],
+    "artPrompt": "A hunched ghoul clawing its way out of a moonlit grave, fantasy card art",
+    "artStatus": "placeholder",
+    "artFile": ""
+  },
+  {
+    "id": "shadow-blood-leech",
+    "set": "core",
+    "name": "Blood Leech",
+    "type": "creature",
+    "cost": 3,
+    "element": "Shadow",
+    "rarity": "Common",
+    "family": "Beast",
+    "hp": 3,
+    "attack": 4,
+    "defense": 0,
+    "keywords": [
+      "Flying"
+    ],
+    "effectText": "Flies over the battlefield.",
+    "effects": [
+      {
+        "trigger": "onSummon",
+        "action": "heal",
+        "target": "ownerPlayer",
+        "amount": 2
+      }
+    ],
+    "evolvesFrom": "",
+    "fusionOf": [],
+    "artPrompt": "A giant winged leech with crimson eyes swooping out of the darkness, fantasy card art",
+    "artStatus": "placeholder",
+    "artFile": ""
+  },
+  {
+    "id": "shadow-shadow-assassin",
+    "set": "core",
+    "name": "Shadow Assassin",
+    "type": "creature",
+    "cost": 4,
+    "element": "Shadow",
+    "rarity": "Uncommon",
+    "family": "Assassin",
+    "hp": 4,
+    "attack": 7,
+    "defense": 0,
+    "keywords": [
+      "Charge"
+    ],
+    "effectText": "Can attack the turn it is summoned.",
+    "effects": [
+      {
+        "trigger": "onDeath",
+        "action": "dealDamage",
+        "target": "enemyPlayer",
+        "amount": 2
+      }
+    ],
+    "evolvesFrom": "",
+    "fusionOf": [],
+    "artPrompt": "A hooded assassin stepping out of the shadows with twin curved daggers, fantasy card art",
+    "artStatus": "placeholder",
+    "artFile": ""
+  },
+  {
+    "id": "shadow-lich-lord",
+    "set": "core",
+    "name": "Lich Lord",
+    "type": "creature",
+    "cost": 5,
+    "element": "Shadow",
+    "rarity": "Rare",
+    "family": "Undead",
+    "hp": 5,
+    "attack": 7,
+    "defense": 1,
+    "keywords": [],
+    "effectText": "",
+    "effects": [
+      {
+        "trigger": "onSummon",
+        "action": "dealDamage",
+        "target": "enemyPlayer",
+        "amount": 2
+      },
+      {
+        "trigger": "onSummon",
+        "action": "heal",
+        "target": "ownerPlayer",
+        "amount": 2
+      }
+    ],
+    "evolvesFrom": "",
+    "fusionOf": [],
+    "artPrompt": "A skeletal lich lord in tattered robes drawing glowing souls into its staff, fantasy card art",
+    "artStatus": "placeholder",
+    "artFile": ""
+  },
+  {
+    "id": "shadow-shadow-bolt",
+    "set": "core",
+    "name": "Shadow Bolt",
+    "type": "spell",
+    "cost": 1,
+    "element": "Shadow",
+    "rarity": "Common",
+    "family": "Spell",
+    "keywords": [],
+    "effectText": "",
+    "effects": [
+      {
+        "trigger": "onCast",
+        "action": "dealDamage",
+        "target": "enemyPlayer",
+        "amount": 2
+      },
+      {
+        "trigger": "onCast",
+        "action": "heal",
+        "target": "ownerPlayer",
+        "amount": 1
+      }
+    ],
+    "evolvesFrom": "",
+    "fusionOf": [],
+    "artPrompt": "A bolt of crackling purple shadow energy streaking toward a foe, fantasy card art",
+    "artStatus": "placeholder",
+    "artFile": ""
+  },
+  {
+    "id": "shadow-nightfall",
+    "set": "core",
+    "name": "Nightfall",
+    "type": "spell",
+    "cost": 4,
+    "element": "Shadow",
+    "rarity": "Common",
+    "family": "Spell",
+    "keywords": [],
+    "effectText": "",
+    "effects": [
+      {
+        "trigger": "onCast",
+        "action": "dealDamage",
+        "target": "allEnemyCreatures",
+        "amount": 2
+      },
+      {
+        "trigger": "onCast",
+        "action": "heal",
+        "target": "ownerPlayer",
+        "amount": 4
+      }
+    ],
+    "evolvesFrom": "",
+    "fusionOf": [],
+    "artPrompt": "Darkness sweeping across a battlefield as the sun is swallowed by night, fantasy card art",
+    "artStatus": "placeholder",
+    "artFile": ""
+  },
+  {
+    "id": "shadow-ambush",
+    "set": "core",
+    "name": "Ambush",
+    "type": "trap",
+    "cost": 2,
+    "element": "Shadow",
+    "rarity": "Common",
+    "family": "Trap",
+    "keywords": [],
+    "effectText": "",
+    "effects": [
+      {
+        "trigger": "onEnemySummon",
+        "action": "dealDamage",
+        "target": "triggeringCreature",
+        "amount": 3
+      },
+      {
+        "trigger": "onEnemySummon",
+        "action": "heal",
+        "target": "ownerPlayer",
+        "amount": 2
+      }
+    ],
+    "evolvesFrom": "",
+    "fusionOf": [],
+    "artPrompt": "Shadowy figures leaping from the darkness onto an unsuspecting creature, fantasy card art",
+    "artStatus": "placeholder",
+    "artFile": ""
+  },
+  {
+    "id": "shadow-shadow-cloak",
+    "set": "core",
+    "name": "Shadow Cloak",
+    "type": "equipment",
+    "cost": 2,
+    "element": "Shadow",
+    "rarity": "Common",
+    "family": "Equipment",
+    "keywords": [],
+    "effectText": "",
+    "effects": [
+      {
+        "trigger": "onDeath",
+        "action": "dealDamage",
+        "target": "randomEnemyCreature",
+        "amount": 2
+      }
+    ],
+    "evolvesFrom": "",
+    "fusionOf": [],
+    "artPrompt": "A tattered black cloak that seems to drink in the light, fantasy card art",
+    "artStatus": "placeholder",
+    "artFile": "",
+    "attackBonus": 3
+  },
+  {
+    "id": "shadow-blood-moon",
+    "set": "core",
+    "name": "Blood Moon",
+    "type": "environment",
+    "cost": 3,
+    "element": "Shadow",
+    "rarity": "Uncommon",
+    "family": "Environment",
+    "keywords": [],
+    "effectText": "",
+    "effects": [
+      {
+        "trigger": "startOfTurn",
+        "action": "heal",
+        "target": "ownerPlayer",
+        "amount": 1
+      }
+    ],
+    "evolvesFrom": "",
+    "fusionOf": [],
+    "artPrompt": "A huge blood red moon hanging over a dead forest, fantasy card art",
+    "artStatus": "placeholder",
+    "artFile": "",
+    "attackBonus": 2
   }
 ]

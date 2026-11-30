@@ -65,15 +65,15 @@ function goodTrap(overrides: Record<string, unknown> = {}): Record<string, unkno
 }
 
 describe('starter card set', () => {
-  it('has 101 cards: 53 creatures (3 of them fusions), 16 spells, 10 traps, 10 equipment and 12 environments', () => {
-    expect(STARTER_CARDS).toHaveLength(101)
-    expect(CREATURES).toHaveLength(53)
-    expect(BASE_CREATURES).toHaveLength(50)
+  it('has 121 cards: 63 creatures (3 of them fusions), 20 spells, 12 traps, 12 equipment and 14 environments', () => {
+    expect(STARTER_CARDS).toHaveLength(121)
+    expect(CREATURES).toHaveLength(63)
+    expect(BASE_CREATURES).toHaveLength(60)
     expect(FUSIONS).toHaveLength(3)
-    expect(SPELLS).toHaveLength(16)
-    expect(TRAPS).toHaveLength(10)
-    expect(EQUIPMENT).toHaveLength(10)
-    expect(ENVIRONMENTS).toHaveLength(12)
+    expect(SPELLS).toHaveLength(20)
+    expect(TRAPS).toHaveLength(12)
+    expect(EQUIPMENT).toHaveLength(12)
+    expect(ENVIRONMENTS).toHaveLength(14)
   })
 
   it('has one base environment per element costing 2 to 4, plus 2 upgrades of the same element', () => {
@@ -147,9 +147,9 @@ describe('starter card set', () => {
     }
   })
 
-  it('gives 23 base creatures effects, covering every element', () => {
+  it('gives 31 base creatures effects, covering every element', () => {
     const withEffects = BASE_CREATURES.filter((c) => c.effects.length > 0)
-    expect(withEffects).toHaveLength(23)
+    expect(withEffects).toHaveLength(31)
     expect(new Set(withEffects.map((c) => c.element)).size).toBe(6)
   })
 
@@ -165,10 +165,10 @@ describe('starter card set', () => {
     }
   })
 
-  it('has at least five base creatures and one evolution line per element', () => {
+  it('has at least ten base creatures and one evolution line per element', () => {
     for (const element of ELEMENTS) {
       const cards = BASE_CREATURES.filter((c) => c.element === element)
-      expect(cards.length, element).toBeGreaterThanOrEqual(5)
+      expect(cards.length, element).toBeGreaterThanOrEqual(10)
       const evolved = cards.filter((c) => c.evolvesFrom !== '')
       expect(evolved, element).toHaveLength(1)
       expect(getCard(evolved[0].evolvesFrom).element).toBe(element)
