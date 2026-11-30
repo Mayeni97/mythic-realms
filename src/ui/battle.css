@@ -49,6 +49,19 @@
   flex-direction: column-reverse;
 }
 
+/*
+ * Split board background: each half takes a colour from its owner's environment
+ * element, or the plain neutral arena (the .player-side colour) when there is none.
+ * Environment cards may later carry a backgroundImage; for now these are colours only.
+ */
+.player-side.env-none { background: #1d1928; }
+.player-side.env-fire { background: linear-gradient(135deg, #2e1a17, #3d1f14); }
+.player-side.env-water { background: linear-gradient(135deg, #15233a, #173048); }
+.player-side.env-earth { background: linear-gradient(135deg, #261f15, #2f2718); }
+.player-side.env-wind { background: linear-gradient(135deg, #16292a, #1a3330); }
+.player-side.env-light { background: linear-gradient(135deg, #2d2a1a, #383218); }
+.player-side.env-shadow { background: linear-gradient(135deg, #1e1529, #281838); }
+
 .side-row {
   display: flex;
   align-items: center;
@@ -78,10 +91,42 @@
   border: none;
 }
 
-.trap-slot,
-.environment-slot {
+.trap-slot {
   width: 80px;
   height: 50px;
+}
+.environment-slot {
+  width: 160px;
+  height: 50px;
+}
+/* An environment in play: a compact card with its name, cost and aura line. */
+.environment-slot.filled {
+  border-style: solid;
+  border-width: 2px;
+  background: #f4efe6;
+  color: #14111c;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  padding: 2px 6px;
+  box-sizing: border-box;
+  text-align: center;
+}
+.environment-name {
+  font-weight: 700;
+  font-size: 0.7rem;
+}
+.environment-cost {
+  display: inline-block;
+  min-width: 1.1em;
+  border-radius: 50%;
+  background: #2f7fd9;
+  color: #fff;
+  font-size: 0.6rem;
+}
+.aura-line {
+  font-size: 0.6rem;
 }
 
 /* A set trap: a small card back that fills the slot. */
@@ -358,6 +403,14 @@
   top: 2px;
   right: 4px;
   font-size: 1rem;
+}
+
+/* Boosted by its owner's environment: a small sparkle in the top left corner of the art. */
+.boost-marker {
+  position: absolute;
+  top: 2px;
+  left: 4px;
+  font-size: 0.9rem;
 }
 
 /* Equipment attached to a creature: small tags at the bottom of its art. */

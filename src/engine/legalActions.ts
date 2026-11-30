@@ -1,4 +1,13 @@
-import { validateAttack, validateCastSpell, validateEquip, validateEvolve, validateSetTrap, validateSummon } from './actions'
+import {
+  validateAttack,
+  validateCastSpell,
+  validateEquip,
+  validateEvolve,
+  validatePlayEnvironment,
+  validateSetTrap,
+  validateSummon,
+  validateUpgradeEnvironment,
+} from './actions'
 import { opponentOf } from './turn'
 import type { Action, AttackTarget, MatchState } from './types'
 
@@ -50,6 +59,20 @@ function equipActions(state: MatchState): Action[] {
     )
 }
 
+/** One playEnvironment action for each environment in hand that can be paid for at full cost. */
+function environmentActions(state: MatchState): Action[] {
+  return state.players[state.activePlayer].hand
+    .filter((c) => c.card.type === 'environment' && validatePlayEnvironment(state, c.uid) === null)
+    .map((c) => ({ type: 'playEnvironment', cardUid: c.uid }))
+}
+
+/** One upgradeEnvironment action for each upgrade in hand whose earlier form is in the slot, if it can be paid for. */
+function upgradeActions(state: MatchState): Action[] {
+  return state.players[state.activePlayer].hand
+    .filter((c) => c.card.type === 'environment' && validateUpgradeEnvironment(state, c.uid) === null)
+    .map((c) => ({ type: 'upgradeEnvironment', cardUid: c.uid }))
+}
+
 /** While a revive choice is pending: one respondToRevive for each creature card that may come back. */
 function reviveResponses(state: MatchState): Action[] {
   return (state.pendingRevive?.optionUids ?? []).map((cardUid): Action => ({ type: 'respondToRevive', cardUid }))
@@ -86,6 +109,8 @@ export function getLegalActions(state: MatchState): Action[] {
     ...spellActions(state),
     ...trapActions(state),
     ...equipActions(state),
+    ...upgradeActions(state),
+    ...environmentActions(state),
     ...attackActions(state),
     { type: 'endTurn' },
   ]

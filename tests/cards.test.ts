@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  AURA_POINT_COST,
   CANCEL_ATTACK_COST,
   POWER_BUDGETS,
   REVIVE_CHOOSE_COST,
@@ -30,6 +31,7 @@ const CREATURES = STARTER_CARDS.filter((c) => c.type === 'creature')
 const SPELLS = STARTER_CARDS.filter((c) => c.type === 'spell')
 const TRAPS = STARTER_CARDS.filter((c) => c.type === 'trap')
 const EQUIPMENT = STARTER_CARDS.filter((c) => c.type === 'equipment')
+const ENVIRONMENTS = STARTER_CARDS.filter((c) => c.type === 'environment')
 const ELEMENTS = ['Fire', 'Water', 'Earth', 'Wind', 'Light', 'Shadow']
 
 /** Build a deck by taking up to MAX_COPIES of each card in order until it is full. */
@@ -59,12 +61,30 @@ function goodTrap(overrides: Record<string, unknown> = {}): Record<string, unkno
 }
 
 describe('starter card set', () => {
-  it('has 50 cards: 30 creatures, 8 spells, 6 traps and 6 equipment', () => {
-    expect(STARTER_CARDS).toHaveLength(50)
+  it('has 58 cards: 30 creatures, 8 spells, 6 traps, 6 equipment and 8 environments', () => {
+    expect(STARTER_CARDS).toHaveLength(58)
     expect(CREATURES).toHaveLength(30)
     expect(SPELLS).toHaveLength(8)
     expect(TRAPS).toHaveLength(6)
     expect(EQUIPMENT).toHaveLength(6)
+    expect(ENVIRONMENTS).toHaveLength(8)
+  })
+
+  it('has one base environment per element costing 2 to 4, plus 2 upgrades of the same element', () => {
+    const base = ENVIRONMENTS.filter((c) => !c.upgradesFrom)
+    const upgrades = ENVIRONMENTS.filter((c) => c.upgradesFrom)
+    expect(new Set(base.map((c) => c.element)).size).toBe(6)
+    for (const card of base) {
+      expect(card.cost, card.id).toBeGreaterThanOrEqual(2)
+      expect(card.cost, card.id).toBeLessThanOrEqual(4)
+    }
+    expect(upgrades).toHaveLength(2)
+    for (const card of upgrades) {
+      const earlier = getCard(card.upgradesFrom!)
+      expect(earlier.element, card.id).toBe(card.element)
+      expect(card.cost, card.id).toBeGreaterThan(earlier.cost)
+    }
+    expect(getCard('water-frozen-lake').upgradesFrom).toBe('water-serene-lake')
   })
 
   it('has one equipment card per element, costing 1 to 4', () => {
@@ -338,7 +358,7 @@ describe('validateCards', () => {
     expect(check({ attackBonus: undefined, hpBonus: undefined })).toThrow('equipment needs at least one bonus or effect')
     const onSummon = [{ trigger: 'onSummon', action: 'heal', target: 'self', amount: 1 }]
     expect(check({ effects: onSummon })).toThrow('equipment effects must use the "startOfTurn" or "onDeath" trigger')
-    expect(() => validateCards([goodCard({ attackBonus: 1 })])).toThrow('only equipment can have "attackBonus"')
+    expect(() => validateCards([goodCard({ attackBonus: 1 })])).toThrow('only equipment and environments can have "attackBonus"')
   })
 
   it('costs 3 for a top revive and 5 for a choose revive, with the usual doubling', () => {
@@ -371,16 +391,52 @@ describe('validateCards', () => {
     )
   })
 
-  it('rejects a bad stat on a card that is not a creature', () => {
-    expect(() => validateCards([goodCard({ type: 'environment', hp: 'bad' })])).toThrow('"hp" must be a whole number')
+  it("doubles aura points in an environment's budget, but not equipment bonuses", () => {
+    expect(AURA_POINT_COST).toBe(2)
+    expect(budgetFor({ type: 'environment', cost: 2 })).toBe(POWER_BUDGETS[2])
+    // Serene Lake: +1 HP (doubled to 2), and a start of turn restore 1 to all your creatures (doubled twice to 4) = 6.
+    expect(powerOf(getCard('water-serene-lake'))).toBe(6)
+    // +3 ATK +1 HP is 4 points: 4 power on equipment, but 8 on an environment, over the budget of 7 for cost 2.
+    const lake = () => structuredClone(getCard('water-serene-lake')) as unknown as Record<string, unknown>
+    const aura = { attackBonus: 3, hpBonus: 1, effects: [] }
+    expect(() => validateCards([{ ...lake(), ...aura }])).toThrow('power 8 is over the budget of 7 for cost 2')
+    const blade = structuredClone(EQUIPMENT.find((c) => c.cost === 2)!)
+    expect(powerOf({ ...blade, ...aura, defenseBonus: undefined })).toBe(4)
   })
 
-  it('accepts a card that is not a creature with its stats left out', () => {
-    const card = goodCard({ type: 'environment' })
-    delete card.hp
-    delete card.attack
-    delete card.defense
-    expect(() => validateCards([card])).not.toThrow()
+  it('rejects environments that break the environment rules', () => {
+    const lake = () => structuredClone(getCard('water-serene-lake')) as unknown as Record<string, unknown>
+    const check = (overrides: Record<string, unknown>) => () => validateCards([{ ...lake(), ...overrides }])
+    const effect = (overrides: Record<string, unknown>) => [
+      { trigger: 'startOfTurn', action: 'heal', target: 'ownerPlayer', amount: 1, ...overrides },
+    ]
+    expect(() => validateCards([lake()])).not.toThrow()
+    expect(check({ hp: 2 })).toThrow('environments have no "hp"; use "hpBonus" for the aura')
+    expect(check({ hpBonus: -1 })).toThrow('"hpBonus" must be a whole number')
+    expect(check({ hpBonus: undefined, effects: [] })).toThrow('environments need at least one aura bonus or effect')
+    expect(check({ effects: effect({ trigger: 'onSummon' }) })).toThrow('environment effects must use the "startOfTurn" trigger')
+    expect(check({ effects: effect({ target: 'self' }) })).toThrow('environment effects cannot target "self" or enemy creatures')
+    expect(check({ effects: effect({ action: 'dealDamage', target: 'allEnemyCreatures' }) })).toThrow(
+      'environment effects cannot target "self" or enemy creatures',
+    )
+    expect(check({ effects: effect({ action: 'revive', pick: 'top' }) })).toThrow('environments cannot revive')
+    // The enemy player and your own creatures are fine.
+    expect(check({ effects: effect({ action: 'dealDamage', target: 'enemyPlayer' }) })).not.toThrow()
+    expect(check({ backgroundImage: 'lake.png' })).not.toThrow()
+    expect(check({ backgroundImage: 3 })).toThrow('"backgroundImage" must be a string')
+    expect(() => validateCards([goodCard({ backgroundImage: 'x.png' })])).toThrow('only environments can have "backgroundImage"')
+    expect(() => validateCards([goodCard({ upgradesFrom: 'water-serene-lake' })])).toThrow('only environments can have "upgradesFrom"')
+  })
+
+  it('checks that an upgrade points to a real environment of the same element', () => {
+    const lake = structuredClone(getCard('water-serene-lake'))
+    const frozen = structuredClone(getCard('water-frozen-lake'))
+    expect(() => validateCards([lake, frozen])).not.toThrow()
+    expect(() => validateCards([frozen])).toThrow('upgradesFrom "water-serene-lake" is not a real card')
+    expect(() => validateCards([lake, { ...frozen, upgradesFrom: frozen.id }])).toThrow('cannot upgrade from itself')
+    const creature = structuredClone(STARTER_CARDS[0])
+    expect(() => validateCards([creature, { ...frozen, upgradesFrom: creature.id }])).toThrow('is not an environment')
+    expect(() => validateCards([lake, { ...frozen, element: 'Fire' }])).toThrow('must have the same element')
   })
 
   it('lists every problem at once', () => {

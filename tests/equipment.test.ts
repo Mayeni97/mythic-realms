@@ -92,9 +92,9 @@ describe('bonuses', () => {
     const after = equipped(equipped(state, FLAME_BLADE), STONE_PLATE)
     const creature = after.players[0].creatures[0]
 
-    expect(attackOf(creature)).toBe(1 + 4)
-    expect(maxHpOf(creature)).toBe(2 + 1 + 3)
-    expect(maxDefenseOf(creature)).toBe(1 + 4)
+    expect(attackOf(creature, null)).toBe(1 + 4)
+    expect(maxHpOf(creature, null)).toBe(2 + 1 + 3)
+    expect(maxDefenseOf(creature, null)).toBe(1 + 4)
     expect(creature).toMatchObject({ currentHp: 6, currentDefense: 5 })
   })
 

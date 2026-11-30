@@ -4,11 +4,15 @@
 // traps are only card backs, and nothing about the card is put on the page.
 // Graveyard: always face down. Your own pile can be clicked to look through it;
 // the enemy's shows only its count. A creature revived from the top rises out of it.
+// Environment: the slot shows the card and its aura line. The half's background
+// takes its colour from the environment's element (a neutral arena when empty),
+// and creatures it boosts show their boosted stats and a small marker.
 
 import { useState, type ReactNode } from 'react'
-import { attackOf, type Card as CardData, type PlayerState, type SetTrap } from '../engine'
+import { attackOf, isBoosted, type Card as CardData, type PlayerState, type SetTrap } from '../engine'
 import { Card, type CardHighlight } from './Card'
 import { clickableProps } from './clickable'
+import { describeAura, describeEffect } from './effectText'
 
 export interface PlayerSideProps {
   player: PlayerState
@@ -53,6 +57,26 @@ function OwnTrap({ trap }: { trap: SetTrap }) {
   )
 }
 
+/**
+ * The environment in play, as a compact card that fits its slot: name, cost and
+ * the aura in one short line. Its start of turn effects are in the tooltip.
+ */
+function EnvironmentCard({ card, label }: { card: CardData; label: string }) {
+  const effects = card.effects.map((effect) => describeEffect(effect)).join(' ')
+  return (
+    <div
+      className={`slot environment-slot filled element-${card.element.toLowerCase()}`}
+      aria-label={`${label} environment: ${card.name}`}
+      title={[card.name, describeAura(card), effects].filter(Boolean).join('\n')}
+    >
+      <span className="environment-name">
+        {card.name} <span className="environment-cost">{card.cost}</span>
+      </span>
+      <span className="aura-line">{describeAura(card)}</span>
+    </div>
+  )
+}
+
 /** A face down pile (draw pile or graveyard) with a count. */
 function Pile({ name, count, onClick, children }: { name: string; count: number; onClick?: () => void; children?: ReactNode }) {
   return (
@@ -78,8 +102,12 @@ export function PlayerSide(props: PlayerSideProps) {
 
   const infoClasses = ['player-info', isActive ? 'active' : '', props.playerTargetable ? 'highlight-target' : '']
 
+  const { environment } = player
+  // Colours for now; environment.card.backgroundImage is for later art.
+  const arena = environment ? `env-${environment.card.element.toLowerCase()}` : 'env-none'
+
   return (
-    <section className={`player-side side-${position}`} aria-label={label}>
+    <section className={`player-side side-${position} ${arena}`} aria-label={label}>
       <div className="side-row support-row">
         <div
           className={infoClasses.filter(Boolean).join(' ')}
@@ -120,7 +148,11 @@ export function PlayerSide(props: PlayerSideProps) {
             )
           })}
         </div>
-        <div className="slot environment-slot">Environment</div>
+        {environment ? (
+          <EnvironmentCard card={environment.card} label={label} />
+        ) : (
+          <div className="slot environment-slot">Environment</div>
+        )}
       </div>
 
       <div className="side-row creature-row">
@@ -133,7 +165,8 @@ export function PlayerSide(props: PlayerSideProps) {
                   card={creature.card}
                   hp={creature.currentHp}
                   defense={creature.currentDefense}
-                  attack={attackOf(creature)}
+                  attack={attackOf(creature, environment)}
+                  boostedBy={isBoosted(creature, environment) ? environment!.card.name : undefined}
                   equipment={creature.equipment.map((e) => e.card.name)}
                   highlight={props.creatureHighlight(creature.uid)}
                   onClick={() => props.onCreatureClick(creature.uid)}

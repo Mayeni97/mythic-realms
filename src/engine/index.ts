@@ -12,16 +12,20 @@ export {
   equip,
   evolveCost,
   evolveCreature,
+  playEnvironment,
   respondToRevive,
   respondToTrap,
   setTrap,
   summonCreature,
+  upgradeCost,
+  upgradeEnvironment,
 } from './actions'
 export { HIDDEN_TRAP, viewFor } from './visibility'
 export { getLegalActions } from './legalActions'
-export { chooseAction, playCpuAction, type CpuChoice, type CpuMove } from './cpu'
+export { ENVIRONMENT_MIN_MATCHES, chooseAction, playCpuAction, type CpuChoice, type CpuMove } from './cpu'
 export {
   POWER_BUDGETS,
+  AURA_POINT_COST,
   CANCEL_ATTACK_COST,
   REVIVE_CHOOSE_COST,
   REVIVE_TOP_COST,
@@ -33,4 +37,4 @@ export {
   powerOf,
   validateCards,
 } from './cards'
-export { MAX_EQUIPMENT, attackOf, maxDefenseOf, maxHpOf } from './stats'
+export { MAX_EQUIPMENT, attackOf, auraBonus, isBoosted, maxDefenseOf, maxHpOf } from './stats'

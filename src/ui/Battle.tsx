@@ -9,6 +9,9 @@
 // "choose" revive opens the graveyard viewer to pick from; a "top" revive shows
 // the creature rising out of the graveyard. Your own graveyard can be looked
 // through at any time by clicking it.
+// Environments: clicking one in your hand plays it into your environment slot.
+// If its earlier form is already there, it upgrades instead, paying only the
+// difference. The log says "You played Serene Lake" or "You upgraded ...".
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
@@ -16,6 +19,7 @@ import {
   evolveCost,
   getLegalActions,
   playCpuAction,
+  upgradeCost,
   type Action,
   type AttackTarget,
   type Card as CardData,
@@ -23,7 +27,7 @@ import {
   type PlayerIndex,
 } from '../engine'
 import type { CardHighlight } from './Card'
-import { describeCpuMove } from './cpuLog'
+import { describeCpuMove, describeEnvironmentMove } from './cpuLog'
 import { describeEffectLog } from './effectText'
 import { GraveyardViewer } from './GraveyardViewer'
 import { hasSeenGuide, markGuideSeen } from './guideStorage'
@@ -262,6 +266,8 @@ export function Battle({
   for (const uid of evolveTargets.keys()) playableUids.add(uid)
   // Spells that can be cast right now (affordable, with something to target) and traps that can be set light up too.
   for (const a of legal) if (a.type === 'castSpell' || a.type === 'setTrap') playableUids.add(a.cardUid)
+  // Environments that can be played or upgraded right now light up too.
+  for (const a of legal) if (a.type === 'playEnvironment' || a.type === 'upgradeEnvironment') playableUids.add(a.cardUid)
   // Equipment: which creatures each equipment card in hand can go on.
   const equipTargets = new Map<number, number[]>()
   for (const a of legal) {
@@ -270,12 +276,24 @@ export function Battle({
   for (const uid of equipTargets.keys()) playableUids.add(uid)
   /** Creatures to glow orange: where the selected equipment can go. */
   const equippableUids = new Set(equipCardUid !== null ? (equipTargets.get(equipCardUid) ?? []) : [])
-  const evolveCosts = new Map<number, number>()
   const human = state.players[HUMAN]
-  for (const [cardUid, [targetUid]] of evolveTargets) {
-    const card = human.hand.find((c) => c.uid === cardUid)!.card
-    const earlier = human.creatures.find((c) => c.uid === targetUid)!.card
-    evolveCosts.set(cardUid, evolveCost(card, earlier))
+  // Discounted costs come from the hand and board, not from the legal moves, so a
+  // card you can't afford yet still shows what it will cost. Whether it lights up
+  // is still decided by the legal moves above.
+  /** Evolve: the cost of each evolved card in hand whose earlier form is on your board. */
+  const evolveCosts = new Map<number, number>()
+  for (const { uid, card } of human.hand) {
+    if (card.type !== 'creature' || card.evolvesFrom === '') continue
+    const earlier = human.creatures.find((c) => c.card.id === card.evolvesFrom)
+    if (earlier) evolveCosts.set(uid, evolveCost(card, earlier.card))
+  }
+  /** Upgrade: the cost of each environment in hand that upgrades the one in your slot. */
+  const upgradeCosts = new Map<number, number>()
+  const slot = human.environment
+  for (const { uid, card } of human.hand) {
+    if (card.type === 'environment' && slot && card.upgradesFrom === slot.card.id) {
+      upgradeCosts.set(uid, upgradeCost(card, slot.card))
+    }
   }
   /** Creatures to glow purple: the selected card's options, or every creature some hand card can evolve. */
   const evolvableUids = new Set(
@@ -293,11 +311,20 @@ export function Battle({
       setMessage(null)
       showFiredTrap(result.state, action)
       // Show the effects your move caused. A move without effects leaves the log as it was.
-      const lines = [...(action.type === 'equip' ? [describeEquip(action)] : []), ...effectLines(result.state)]
+      const lines = [...describeOwnMove(action), ...effectLines(result.state)]
       if (lines.length > 0) setBattleLog(lines)
     } else {
       setMessage(result.error.message)
     }
+  }
+
+  /** The log line for your own move, if it gets one: equipping and environments. From the state before the move. */
+  function describeOwnMove(action: Action): string[] {
+    if (action.type === 'equip') return [describeEquip(action)]
+    if (action.type === 'playEnvironment' || action.type === 'upgradeEnvironment') {
+      return [describeEnvironmentMove(state, action.type, action.cardUid, 'You')]
+    }
+    return []
   }
 
   /** "You equipped Flame Blade to Fire Drake", from the state before the move. */
@@ -341,6 +368,8 @@ export function Battle({
    * A hand card was clicked.
    * - It's a spell: cast it.
    * - It's a trap: set it face down.
+   * - It's an environment: upgrade the one in your slot if it is its earlier form,
+   *   otherwise play it at full cost (replacing any environment already there).
    * - It's equipment: select it, then click one of your orange creatures to attach it.
    * - It can't evolve anything: summon it (the engine explains why if that isn't allowed).
    * - It can evolve exactly one creature and can't be summoned at full cost: evolve it.
@@ -358,6 +387,13 @@ export function Battle({
     }
     if (type === 'trap') {
       run({ type: 'setTrap', cardUid })
+      return
+    }
+    if (type === 'environment') {
+      // Upgrading is always the cheaper way to play it, so it is picked automatically.
+      const card = human.hand.find((c) => c.uid === cardUid)!.card
+      const upgrades = card.upgradesFrom !== undefined && card.upgradesFrom === human.environment?.card.id
+      run({ type: upgrades ? 'upgradeEnvironment' : 'playEnvironment', cardUid })
       return
     }
     if (type === 'equipment') {
@@ -513,6 +549,7 @@ export function Battle({
           cards={state.players[HUMAN].hand}
           playableUids={playableUids}
           evolveCosts={evolveCosts}
+          upgradeCosts={upgradeCosts}
           selectedUid={evolveCardUid ?? equipCardUid}
           onPlay={handleHandClick}
         />

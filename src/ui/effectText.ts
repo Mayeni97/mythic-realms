@@ -138,3 +138,17 @@ export function describeBonuses(card: { hpBonus?: number; attackBonus?: number; 
   ]
   return parts.filter(Boolean).join(', ')
 }
+
+/**
+ * The one short aura line for an environment card, for example
+ * "Water creatures: +1 ATK, +1 HP", or '' when it gives no bonus.
+ */
+export function describeAura(card: {
+  element: string
+  hpBonus?: number
+  attackBonus?: number
+  defenseBonus?: number
+}): string {
+  const bonuses = describeBonuses(card)
+  return bonuses ? `${card.element} creatures: ${bonuses}` : ''
+}
