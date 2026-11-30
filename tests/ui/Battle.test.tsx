@@ -3,7 +3,7 @@
 
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { STARTER_CARDS, getCard } from '../../src/engine'
+import { STARTER_CARDS, getCard, isFusion } from '../../src/engine'
 import { Battle } from '../../src/ui/Battle'
 import { markGuideSeen } from '../../src/ui/guideStorage'
 import { newBattle } from '../../src/ui/matchSetup'
@@ -32,8 +32,9 @@ describe('Battle', () => {
 
   it('shows the engine error instead of crashing when a card is too expensive', () => {
     // Turn 1 gives 1 mana, so the most expensive starter card can't be afforded.
+    // Fusion cards are left out: they report missing materials before mana.
     const state = newBattle()
-    const expensive = STARTER_CARDS.reduce((a, b) => (b.cost > a.cost ? b : a))
+    const expensive = STARTER_CARDS.filter((c) => !isFusion(c)).reduce((a, b) => (b.cost > a.cost ? b : a))
     state.players[0].hand.push({ uid: 9999, card: expensive })
     render(<Battle initialState={state} />)
 

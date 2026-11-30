@@ -1,11 +1,11 @@
-// Player actions: summonCreature, evolveCreature, attack, castSpell, setTrap,
+// Player actions: summonCreature, evolveCreature, fuseCreatures, attack, castSpell, setTrap,
 // respondToTrap, equip, respondToRevive, playEnvironment, upgradeEnvironment, endTurn. Each validates the move, then returns a NEW state
 // (the input is never changed).
-// Card effects fire from here: onSummon after summoning or evolving, onDeath
+// Card effects fire from here: onSummon after summoning, evolving or fusing, onDeath
 // when an attack destroys a creature, onCast when a spell is cast, and
 // startOfTurn when the next turn begins.
 //
-// Traps: when an attack is declared, or a creature is summoned or evolved, the
+// Traps: when an attack is declared, or a creature is summoned, evolved or fused, the
 // enemy's armed matching traps are offered. The match then pauses with a
 // pendingTrap, and only respondToTrap is allowed until the defender chooses one
 // trap to fire, or none. A paused attack finishes after that choice.
@@ -18,6 +18,7 @@
 // creatures gain its HP and defense bonus at once; when it leaves, their HP and
 // defense are capped at the new, lower maximum.
 
+import { STARTER_CARDS, isFusion } from './cards'
 import { applyDamage } from './damage'
 import {
   answerReviveChoice,
@@ -123,6 +124,7 @@ export function validateSummon(state: MatchState, cardUid: number): EngineError 
 
   const { card } = instance
   if (card.type !== 'creature') return error('NOT_A_CREATURE', `${card.name} is not a creature.`)
+  if (isFusion(card)) return error('FUSION_ONLY', `${card.name} can only be played by fusing, not summoned.`)
   if (availableMana(player) < card.cost) {
     return error(
       'NOT_ENOUGH_MANA',
@@ -235,6 +237,128 @@ export function evolveCreature(state: MatchState, cardUid: number, targetUid: nu
   player.creatures[slot] = evolved
   player.graveyard.push({ uid: earlier.uid, card: earlier.card })
   // Entering the board by evolving counts as being summoned, for its own effects and for enemy traps.
+  fireTrigger(draft, 'onSummon', draft.activePlayer, [instance.uid])
+  // Offered even if its own onSummon effect destroyed it: the summon still happened.
+  offerTraps(draft, 'onEnemySummon', instance.uid, null)
+  return success(draft)
+}
+
+// ---------- Fuse ----------
+
+/** A card's name for messages. Falls back to the id for cards that aren't in cards.json (test cards). */
+function nameOf(id: string): string {
+  return STARTER_CARDS.find((c) => c.id === id)?.name ?? id
+}
+
+/**
+ * Every pair of creatures on this player's board that could be fused into
+ * `card`, as [first material uid, second material uid] in fusionOf order.
+ * Empty for a card that is not a fusion card.
+ */
+export function fusionPairs(player: PlayerState, card: Card): [number, number][] {
+  if (!isFusion(card)) return []
+  const [firstId, secondId] = card.fusionOf
+  const firsts = player.creatures.filter((c) => c.card.id === firstId)
+  const seconds = player.creatures.filter((c) => c.card.id === secondId)
+  return firsts.flatMap((a) => seconds.filter((b) => b.uid !== a.uid).map((b): [number, number] => [a.uid, b.uid]))
+}
+
+/** The names of the fusion card's materials that are not on this player's board yet. */
+export function missingMaterials(player: PlayerState, card: Card): string[] {
+  const left = [...player.creatures]
+  const missing: string[] = []
+  for (const id of card.fusionOf) {
+    const index = left.findIndex((c) => c.card.id === id)
+    if (index === -1) missing.push(nameOf(id))
+    else left.splice(index, 1)
+  }
+  return missing
+}
+
+export function validateFuse(state: MatchState, cardUid: number, materialUids: readonly number[]): EngineError | null {
+  const over = busyError(state)
+  if (over) return over
+
+  const player = state.players[state.activePlayer]
+  const instance = player.hand.find((c) => c.uid === cardUid)
+  if (!instance) return error('CARD_NOT_IN_HAND', `Card ${cardUid} is not in your hand.`)
+
+  const { card } = instance
+  if (card.type !== 'creature' || !isFusion(card)) return error('NOT_A_FUSION', `${card.name} is not a fusion card.`)
+
+  const missing = missingMaterials(player, card)
+  if (missing.length > 0) {
+    return error(
+      'MISSING_MATERIALS',
+      `${card.name} needs ${card.fusionOf.map(nameOf).join(' and ')} on your board. Missing: ${missing.join(' and ')}.`,
+    )
+  }
+
+  if (materialUids.length !== 2 || materialUids[0] === materialUids[1]) {
+    return error('WRONG_MATERIAL', `${card.name} needs two different creatures to fuse.`)
+  }
+  for (const [index, uid] of materialUids.entries()) {
+    const material = findCreature(player, uid)
+    if (!material) return error('TARGET_NOT_FOUND', `You have no creature ${uid}.`)
+    if (material.card.id !== card.fusionOf[index]) {
+      return error(
+        'WRONG_MATERIAL',
+        `${card.name} needs ${nameOf(card.fusionOf[index])} there, not ${material.card.name}.`,
+      )
+    }
+  }
+
+  if (availableMana(player) < card.cost) {
+    return error(
+      'NOT_ENOUGH_MANA',
+      `Fusing into ${card.name} costs ${card.cost} mana but you have ${availableMana(player)}.`,
+    )
+  }
+  return null
+}
+
+/**
+ * Fuse two creatures: pay the fusion card's full cost, and the fusion creature
+ * takes the first material's slot. Both materials go to the graveyard, then any
+ * equipment they had. They are not destroyed, so no onDeath effects fire
+ * (theirs or their equipment's). The fusion starts at full HP and defense and
+ * counts as new, so it can't attack this turn unless it has Charge. Like
+ * summoning, it fires its onSummon effects and offers the enemy's summon traps.
+ */
+export function fuseCreatures(state: MatchState, cardUid: number, materialUids: readonly [number, number]): ActionResult {
+  const err = validateFuse(state, cardUid, materialUids)
+  if (err) return fail(err)
+
+  const draft = startDraft(state)
+  const player = draft.players[draft.activePlayer]
+  const handIndex = player.hand.findIndex((c) => c.uid === cardUid)
+  const [instance] = player.hand.splice(handIndex, 1)
+  const [firstUid, secondUid] = materialUids
+  const slot = player.creatures.findIndex((c) => c.uid === firstUid)
+  const first = player.creatures[slot]
+  const second = findCreature(player, secondUid)!
+
+  spendMana(player, instance.card.cost)
+  const fused: CreatureOnBoard = {
+    ...instance,
+    currentHp: 0,
+    currentDefense: 0,
+    summonedThisTurn: true,
+    exhausted: false,
+    hasAttackedThisTurn: false,
+    equipment: [],
+  }
+  // Full HP and defense, counting the aura of its owner's environment.
+  fused.currentHp = maxHpOf(fused, player.environment)
+  fused.currentDefense = maxDefenseOf(fused, player.environment)
+  player.creatures[slot] = fused
+  player.creatures = player.creatures.filter((c) => c.uid !== secondUid)
+  player.graveyard.push(
+    { uid: first.uid, card: first.card },
+    { uid: second.uid, card: second.card },
+    ...first.equipment,
+    ...second.equipment,
+  )
   fireTrigger(draft, 'onSummon', draft.activePlayer, [instance.uid])
   // Offered even if its own onSummon effect destroyed it: the summon still happened.
   offerTraps(draft, 'onEnemySummon', instance.uid, null)
@@ -659,6 +783,8 @@ export function applyAction(state: MatchState, action: Action): ActionResult {
       return summonCreature(state, action.cardUid)
     case 'evolve':
       return evolveCreature(state, action.cardUid, action.targetUid)
+    case 'fuse':
+      return fuseCreatures(state, action.cardUid, action.materialUids)
     case 'attack':
       return attack(state, action.attackerUid, action.target)
     case 'castSpell':

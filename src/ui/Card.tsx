@@ -20,9 +20,10 @@ const ELEMENT_ICONS: Record<Element, string> = {
 /**
  * How the card is highlighted. 'ready' = can act, 'selected' = chosen attacker or
  * evolve card, 'target' = can be attacked, 'evolve' = a creature that can be evolved,
- * 'equip' = a creature the selected equipment can go on.
+ * 'equip' = a creature the selected equipment can go on, 'fusion' = a creature that
+ * can be used as a fusion material.
  */
-export type CardHighlight = 'none' | 'ready' | 'selected' | 'target' | 'evolve' | 'equip'
+export type CardHighlight = 'none' | 'ready' | 'selected' | 'target' | 'evolve' | 'equip' | 'fusion'
 
 export interface CardProps {
   card: CardData
@@ -157,6 +158,9 @@ export function Card({
         )}
         {card.evolvesFrom && <span className="evolution-tag">Evolves from {nameOf(card.evolvesFrom)}</span>}
         {card.upgradesFrom && <span className="evolution-tag">Upgrades from {nameOf(card.upgradesFrom)}</span>}
+        {card.fusionOf.length === 2 && (
+          <span className="evolution-tag">Fusion of {card.fusionOf.map(nameOf).join(' + ')}</span>
+        )}
         {boostedBy && (
           <span className="boost-marker" role="img" aria-label={`Boosted by ${boostedBy}`} title={`Boosted by ${boostedBy}`}>
             ✨

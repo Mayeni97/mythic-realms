@@ -22,6 +22,20 @@ export function describeEnvironmentMove(
 }
 
 /**
+ * "You fused Cinder Wolf and Young Sea Serpent into Steam Hydra", or the same for the CPU.
+ * `before` is the state the move was made from, so both materials are still on the board.
+ * Used for both players: `who` is "You" or "CPU".
+ */
+export function describeFusion(before: MatchState, action: Extract<Action, { type: 'fuse' }>, who: string): string {
+  const player = before.players[before.activePlayer]
+  const into = player.hand.find((c) => c.uid === action.cardUid)?.card.name ?? 'a fusion'
+  const [first, second] = action.materialUids.map(
+    (uid) => player.creatures.find((c) => c.uid === uid)?.card.name ?? 'a creature',
+  )
+  return `${who} fused ${first} and ${second} into ${into}`
+}
+
+/**
  * Describe a CPU move. `before` is the state the move was made from, so a
  * creature destroyed by the attack can still be named.
  */
@@ -39,6 +53,8 @@ export function describeCpuMove(before: MatchState, action: Action): string {
       const from = cpu.creatures.find((c) => c.uid === action.targetUid)?.card.name ?? 'a creature'
       return `CPU evolved ${from} into ${into}`
     }
+    case 'fuse':
+      return describeFusion(before, action, 'CPU')
     case 'attack': {
       const attacker = cpu.creatures.find((c) => c.uid === action.attackerUid)?.card.name ?? 'creature'
       const { target } = action

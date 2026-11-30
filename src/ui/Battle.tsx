@@ -12,12 +12,18 @@
 // Environments: clicking one in your hand plays it into your environment slot.
 // If its earlier form is already there, it upgrades instead, paying only the
 // difference. The log says "You played Serene Lake" or "You upgraded ...".
+// Fusion: a fusion card you can fuse lights up, and the creatures it can use
+// glow teal. Clicking it fuses at once when only one pair of materials works;
+// otherwise click the card, then each of the two materials. A fusion card you
+// can't fuse stays dimmed, and clicking it says which materials are missing.
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   applyAction,
   evolveCost,
+  fusionPairs,
   getLegalActions,
+  isFusion,
   playCpuAction,
   upgradeCost,
   type Action,
@@ -27,7 +33,7 @@ import {
   type PlayerIndex,
 } from '../engine'
 import type { CardHighlight } from './Card'
-import { describeCpuMove, describeEnvironmentMove } from './cpuLog'
+import { describeCpuMove, describeEnvironmentMove, describeFusion } from './cpuLog'
 import { describeEffectLog } from './effectText'
 import { GraveyardViewer } from './GraveyardViewer'
 import { hasSeenGuide, markGuideSeen } from './guideStorage'
@@ -136,6 +142,8 @@ export function Battle({
   const [evolveCardUid, setEvolveCardUid] = useState<number | null>(null)
   /** An equipment card waiting for the player to pick which creature gets it. */
   const [equipCardUid, setEquipCardUid] = useState<number | null>(null)
+  /** A fusion card with more than one usable pair, and the materials picked for it so far. */
+  const [fuse, setFuse] = useState<{ cardUid: number; picked: number[] } | null>(null)
   /** The read only view of your graveyard. */
   const [graveyardOpen, setGraveyardOpen] = useState(false)
   const closeGraveyard = useCallback(() => setGraveyardOpen(false), [])
@@ -295,6 +303,21 @@ export function Battle({
       upgradeCosts.set(uid, upgradeCost(card, slot.card))
     }
   }
+  // Fusion: the usable pairs of materials for each fusion card in hand.
+  const fusePairs = new Map<number, [number, number][]>()
+  for (const a of legal) {
+    if (a.type === 'fuse') fusePairs.set(a.cardUid, [...(fusePairs.get(a.cardUid) ?? []), a.materialUids])
+  }
+  for (const uid of fusePairs.keys()) playableUids.add(uid)
+  /** The selected fusion card's pairs that still fit the materials picked so far. */
+  const fittingPairs = fuse
+    ? (fusePairs.get(fuse.cardUid) ?? []).filter((pair) => fuse.picked.every((uid) => pair.includes(uid)))
+    : []
+  /** Creatures to glow teal: what the selected fusion card can still use, or every material some fusion card can use. */
+  const fusionUids = new Set(
+    (fuse ? fittingPairs : [...fusePairs.values()].flat()).flat().filter((uid) => !fuse?.picked.includes(uid)),
+  )
+
   /** Creatures to glow purple: the selected card's options, or every creature some hand card can evolve. */
   const evolvableUids = new Set(
     evolveCardUid !== null ? (evolveTargets.get(evolveCardUid) ?? []) : [...evolveTargets.values()].flat(),
@@ -306,6 +329,7 @@ export function Battle({
     setAttackerUid(null)
     setEvolveCardUid(null)
     setEquipCardUid(null)
+    setFuse(null)
     if (result.ok) {
       setState(result.state)
       setMessage(null)
@@ -321,6 +345,7 @@ export function Battle({
   /** The log line for your own move, if it gets one: equipping and environments. From the state before the move. */
   function describeOwnMove(action: Action): string[] {
     if (action.type === 'equip') return [describeEquip(action)]
+    if (action.type === 'fuse') return [describeFusion(state, action, 'You')]
     if (action.type === 'playEnvironment' || action.type === 'upgradeEnvironment') {
       return [describeEnvironmentMove(state, action.type, action.cardUid, 'You')]
     }
@@ -371,6 +396,8 @@ export function Battle({
    * - It's an environment: upgrade the one in your slot if it is its earlier form,
    *   otherwise play it at full cost (replacing any environment already there).
    * - It's equipment: select it, then click one of your orange creatures to attach it.
+   * - It's a fusion card: fuse at once if only one pair of materials works, otherwise
+   *   select it and click the two teal materials. If none works, the engine says why.
    * - It can't evolve anything: summon it (the engine explains why if that isn't allowed).
    * - It can evolve exactly one creature and can't be summoned at full cost: evolve it.
    * - Otherwise the player has a choice: select the card and wait. Clicking a purple
@@ -408,8 +435,14 @@ export function Battle({
       const selecting = equipCardUid !== cardUid
       setEquipCardUid(selecting ? cardUid : null)
       setEvolveCardUid(null)
+      setFuse(null)
       setAttackerUid(null)
       setMessage(selecting ? 'Choose a creature to equip.' : null)
+      return
+    }
+    const card = human.hand.find((c) => c.uid === cardUid)?.card
+    if (card && isFusion(card)) {
+      handleFusionClick(cardUid, card)
       return
     }
     const targets = evolveTargets.get(cardUid) ?? []
@@ -421,12 +454,35 @@ export function Battle({
       const selecting = evolveCardUid !== cardUid
       setEvolveCardUid(selecting ? cardUid : null)
       setEquipCardUid(null)
+      setFuse(null)
       setAttackerUid(null)
       const prompt = summonableUids.has(cardUid)
         ? 'Choose a creature to evolve, or play it at full cost.'
         : 'Choose a creature to evolve.'
       setMessage(selecting ? prompt : null)
     }
+  }
+
+  /** A fusion card in your hand was clicked. */
+  function handleFusionClick(cardUid: number, card: CardData) {
+    const pairs = fusePairs.get(cardUid) ?? []
+    if (pairs.length === 0) {
+      // Not fusable right now: let the engine explain (missing materials, mana, ...).
+      // With no materials on the board there is no pair to send, so it reports what is missing.
+      const pair = fusionPairs(human, card)[0] ?? [-1, -1]
+      run({ type: 'fuse', cardUid, materialUids: pair })
+      return
+    }
+    if (pairs.length === 1) {
+      run({ type: 'fuse', cardUid, materialUids: pairs[0] })
+      return
+    }
+    const selecting = fuse?.cardUid !== cardUid
+    setFuse(selecting ? { cardUid, picked: [] } : null)
+    setEvolveCardUid(null)
+    setEquipCardUid(null)
+    setAttackerUid(null)
+    setMessage(selecting ? 'Choose the two creatures to fuse.' : null)
   }
 
   /** The selected evolve card, if it may also be summoned at full cost (shows the button). */
@@ -444,6 +500,22 @@ export function Battle({
         return
       }
       setEquipCardUid(null)
+      setMessage(null)
+    }
+    if (owner === HUMAN && fuse !== null) {
+      // A fusion card is waiting: clicking a teal creature picks it; the second pick fuses. Anything else cancels.
+      if (fusionUids.has(uid)) {
+        const picked = [...fuse.picked, uid]
+        const pair = fittingPairs.find((p) => picked.every((u) => p.includes(u)))
+        if (picked.length === 2 && pair) {
+          run({ type: 'fuse', cardUid: fuse.cardUid, materialUids: pair })
+        } else {
+          setFuse({ cardUid: fuse.cardUid, picked })
+          setMessage('Choose one more creature to fuse.')
+        }
+        return
+      }
+      setFuse(null)
       setMessage(null)
     }
     if (owner === HUMAN && evolveCardUid !== null) {
@@ -465,7 +537,8 @@ export function Battle({
 
   function highlightFor(owner: PlayerIndex, uid: number): CardHighlight {
     if (owner === HUMAN) {
-      if (uid === attackerUid) return 'selected'
+      if (uid === attackerUid || fuse?.picked.includes(uid)) return 'selected'
+      if (fusionUids.has(uid)) return 'fusion'
       if (equippableUids.has(uid)) return 'equip'
       if (evolvableUids.has(uid)) return 'evolve'
       return readyAttackers.has(uid) ? 'ready' : 'none'
@@ -550,7 +623,7 @@ export function Battle({
           playableUids={playableUids}
           evolveCosts={evolveCosts}
           upgradeCosts={upgradeCosts}
-          selectedUid={evolveCardUid ?? equipCardUid}
+          selectedUid={evolveCardUid ?? equipCardUid ?? fuse?.cardUid ?? null}
           onPlay={handleHandClick}
         />
       </div>
