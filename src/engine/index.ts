@@ -4,6 +4,7 @@ export type * from './types'
 export { DEFAULT_SETTINGS } from './settings'
 export { nextRandom, shuffle } from './random'
 export { createMatch } from './match'
+export { MAX_COPIES, randomDeck } from './deck'
 export {
   applyAction,
   attack,
