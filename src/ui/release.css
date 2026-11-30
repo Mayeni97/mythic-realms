@@ -1,0 +1,20 @@
+/* The version and "Report a bug" note (ReleaseNote.tsx). Small and quiet, in
+   the same colour as the battle screen's seed label. */
+.release-note {
+  font-size: 11px;
+  color: #6f6789;
+}
+.release-note a {
+  color: #9d93bd;
+}
+/* Start screen: pinned to the window's bottom-right corner. */
+.release-note-bottom-right {
+  position: fixed;
+  right: 8px;
+  bottom: 6px;
+}
+/* Battle screen: under the CPU's stats, lined up with their text
+   (the stats box has 10px padding and a 2px border). */
+.release-note-inline {
+  padding: 0 12px;
+}

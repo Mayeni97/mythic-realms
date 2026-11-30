@@ -67,6 +67,17 @@
   min-width: 220px;
   margin-top: 12px;
 }
+/* Shown when saved packs can't be loaded in this version. */
+.save-message {
+  max-width: 420px;
+  margin: 0 auto 0.5rem;
+  padding: 8px 12px;
+  border: 1px solid #8a6d3b;
+  border-radius: 6px;
+  background: rgba(138, 109, 59, 0.15);
+  color: #e8d8b0;
+  font-size: 0.9rem;
+}
 
 /* ---------- Pack opening ---------- */
 
