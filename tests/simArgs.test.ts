@@ -1,7 +1,7 @@
 // Simulator: reading the command line flags, and the nightly seed blocks.
 
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_GAMES, DEFAULT_SEED, SEEDS_PER_DAY, dateSeed, parseArgs } from '../src/sim/args'
+import { DEFAULT_GAMES, DEFAULT_SEED, MAX_GAMES, MAX_SEED, SEEDS_PER_DAY, dateSeed, parseArgs } from '../src/sim/args'
 
 const NOW = new Date('2026-11-29T03:00:00Z')
 
@@ -29,6 +29,34 @@ describe('parseArgs', () => {
 
   it('refuses a value that is not a whole number', () => {
     expect(() => parseArgs(['--games', 'x'], NOW)).toThrow('--games must be a whole number, got "x"')
+  })
+
+  it('refuses a misspelled flag or a stray word instead of using the defaults', () => {
+    expect(() => parseArgs(['--gmaes', '1'], NOW)).toThrow('Unknown flag "--gmaes"')
+    expect(() => parseArgs(['--games', '5', 'extra'], NOW)).toThrow('Unknown flag "extra"')
+  })
+
+  it('refuses a flag given twice', () => {
+    expect(() => parseArgs(['--games', '5', '--games', '6'], NOW)).toThrow('--games is given more than once')
+  })
+
+  it('refuses zero games, and more than MAX_GAMES', () => {
+    expect(() => parseArgs(['--games', '0'], NOW)).toThrow(`--games must be from 1 to ${MAX_GAMES}, got 0`)
+    expect(() => parseArgs(['--games', String(MAX_GAMES + 1)], NOW)).toThrow('--games must be from 1')
+    // So many digits that JavaScript turns it into Infinity: refused, not a run that never ends.
+    expect(() => parseArgs(['--games', '9'.repeat(400)], NOW)).toThrow('--games must be from 1')
+  })
+
+  it('refuses a seed above the largest seed, but accepts the largest itself', () => {
+    expect(parseArgs(['--games', '1', '--seed', String(MAX_SEED)], NOW).startSeed).toBe(MAX_SEED)
+    expect(() => parseArgs(['--seed', String(MAX_SEED + 1)], NOW)).toThrow(`--seed must be from 0 to ${MAX_SEED}`)
+    expect(() => parseArgs(['--seed', '9007199254740992'], NOW)).toThrow('--seed must be from 0')
+  })
+
+  it('refuses a run whose last seed would go past the largest seed', () => {
+    expect(() => parseArgs(['--games', '2', '--seed', String(MAX_SEED)], NOW)).toThrow(
+      `The last match would use seed ${MAX_SEED + 1}`,
+    )
   })
 })
 
