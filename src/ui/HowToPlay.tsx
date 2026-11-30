@@ -1,36 +1,25 @@
-// The How to Play guide: a modal popup with the rules in short sentences.
-// Close gets keyboard focus when it opens, Tab stays inside it, Escape or
-// Close shuts it, and Battle makes the board behind it inert (like the victory screen).
+// The How to Play guide: a modal popup with the rules, grouped into short
+// sections (the text is in guideText.ts). Close gets keyboard focus when it
+// opens, without scrolling to it, so the guide opens at the top. Tab stays
+// inside it, Escape or Close shuts it, and Battle makes the board behind it
+// inert (like the victory screen).
 
-import { useEffect } from 'react'
-import { DEFAULT_SETTINGS } from '../engine'
+import { useEffect, useRef } from 'react'
 import { keepFocusInside } from './focusTrap'
+import { GUIDE_SECTIONS } from './guideText'
 
 export interface HowToPlayProps {
   onClose: () => void
 }
 
-const RULES: { title: string; text: string }[] = [
-  { title: 'Goal', text: `Bring the CPU's HP from ${DEFAULT_SETTINGS.startingHp} to 0.` },
-  {
-    title: 'Mana',
-    text: `You gain more mana each turn. Unspent mana is saved, up to ${DEFAULT_SETTINGS.reserveCap}.`,
-  },
-  { title: 'Playing cards', text: 'Click a card in your hand to summon it. Dimmed cards cost too much.' },
-  {
-    title: 'Attacking',
-    text: "Creatures can't attack the turn they're summoned unless they have Charge. Click your creature, then a target.",
-  },
-  { title: 'Damage', text: 'Defense soaks damage first, then HP takes the rest. Broken defense stays broken.' },
-  {
-    title: 'Evolving',
-    text: "Play an evolved card on its earlier form to pay only the cost difference. It can't attack that turn.",
-  },
-  { title: 'Guard', text: 'You must attack Guard creatures first.' },
-  { title: 'Flying', text: 'Flying ignores Guard, unless the creature has both Guard and Flying.' },
-]
-
 export function HowToPlay({ onClose }: HowToPlayProps) {
+  // Focus Close for keyboard players, but don't scroll to it: it is at the
+  // bottom of a long guide, and players should start reading at Basics.
+  const closeRef = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    closeRef.current?.focus({ preventScroll: true })
+  }, [])
+
   // Escape closes the guide wherever focus is.
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -44,14 +33,21 @@ export function HowToPlay({ onClose }: HowToPlayProps) {
     <div className="guide-overlay" onKeyDown={keepFocusInside} role="dialog" aria-modal="true" aria-labelledby="guide-title">
       <div className="guide-box">
         <h2 id="guide-title">How to play</h2>
-        <ul className="guide-rules">
-          {RULES.map((rule) => (
-            <li key={rule.title}>
-              <strong>{rule.title}:</strong> {rule.text}
-            </li>
-          ))}
-        </ul>
-        <button type="button" onClick={onClose} autoFocus>
+        {GUIDE_SECTIONS.map((section) => (
+          <section key={section.title} className="guide-section" aria-label={section.title}>
+            <h3>{section.title}</h3>
+            <ul className="guide-rules">
+              {section.entries.map((entry) => (
+                <li key={entry.name}>
+                  <strong>{entry.name}:</strong> {entry.what}
+                  {entry.how && <span className="guide-how"> How: {entry.how}</span>}
+                  {entry.useful && <span className="guide-useful"> When it helps: {entry.useful}</span>}
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
+        <button type="button" onClick={onClose} ref={closeRef}>
           Close
         </button>
       </div>
