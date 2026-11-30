@@ -9,6 +9,7 @@ export const DEFAULT_SETTINGS: Settings = {
   maxCreatures: 5,
   maxTraps: 3,
   reserveCap: 10,
+  secondPlayerBonus: 'bonusManaTwoTurns',
 }
 
 /** Fill in any settings the caller left out with the defaults. */

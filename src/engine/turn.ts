@@ -1,7 +1,7 @@
 // Turn bookkeeping: mana, reserve, drawing, and switching players.
 // These helpers modify a *draft* state that the caller has already copied.
 
-import type { MatchState, PlayerIndex, PlayerState, Settings } from './types'
+import type { MatchState, PlayerIndex, PlayerState, SecondPlayerBonus, Settings } from './types'
 
 export function opponentOf(player: PlayerIndex): PlayerIndex {
   return player === 0 ? 1 : 0
@@ -44,6 +44,21 @@ function shouldSkipDraw(draft: MatchState, player: PlayerState): boolean {
   return draft.activePlayer === draft.firstPlayer && player.turnsTaken === 1
 }
 
+/** How many of the second player's first turns get +1 mana, for each bonus. */
+const BONUS_MANA_TURNS: Record<SecondPlayerBonus, number> = {
+  none: 0,
+  extraCard: 0,
+  bonusMana: 1,
+  both: 1,
+  bonusManaTwoTurns: 2,
+}
+
+/** Extra mana the second player gets at the start of this turn. Stacks with quick mode. */
+function secondPlayerManaBonus(draft: MatchState, player: PlayerState): number {
+  const isSecondPlayer = draft.activePlayer !== draft.firstPlayer
+  return isSecondPlayer && player.turnsTaken <= BONUS_MANA_TURNS[draft.settings.secondPlayerBonus] ? 1 : 0
+}
+
 function readyCreatures(player: PlayerState): void {
   for (const creature of player.creatures) {
     creature.summonedThisTurn = false
@@ -56,7 +71,7 @@ function readyCreatures(player: PlayerState): void {
 export function startTurn(draft: MatchState): void {
   const player = draft.players[draft.activePlayer]
   player.turnsTaken += 1
-  player.mana = manaGainForTurn(player.turnsTaken, draft.settings)
+  player.mana = manaGainForTurn(player.turnsTaken, draft.settings) + secondPlayerManaBonus(draft, player)
   readyCreatures(player)
   if (!shouldSkipDraw(draft, player)) drawCard(player)
 }

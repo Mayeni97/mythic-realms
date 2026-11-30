@@ -176,6 +176,12 @@ export type Phase = 'main' | 'gameOver'
 
 export type DamageMode = 'buffer' | 'subtract'
 export type GameMode = 'standard' | 'quick'
+/**
+ * Help for the player who goes second, to offset going first.
+ * extraCard: they open with one more card. bonusMana: +1 mana on their first turn only.
+ * both: extraCard and bonusMana together. bonusManaTwoTurns: +1 mana on each of their first two turns.
+ */
+export type SecondPlayerBonus = 'none' | 'extraCard' | 'bonusMana' | 'both' | 'bonusManaTwoTurns'
 
 export interface Settings {
   damageMode: DamageMode
@@ -186,6 +192,7 @@ export interface Settings {
   maxCreatures: number
   maxTraps: number
   reserveCap: number
+  secondPlayerBonus: SecondPlayerBonus
 }
 
 export interface MatchState {
