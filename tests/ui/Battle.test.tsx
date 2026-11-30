@@ -423,3 +423,36 @@ describe('Battle evolve', () => {
     expect(screen.getByRole('status').textContent).toBe('Rockslide has nothing to target right now.')
   })
 })
+
+describe('Report a bug link', () => {
+  /** The seed from a link's filled in issue body. */
+  const seedIn = (link: HTMLElement) =>
+    new URL((link as HTMLAnchorElement).href).searchParams.get('body')!.match(/## Seed\n(.+)\n/)![1]
+
+  it('stays clickable while the board is locked for the CPU turn', () => {
+    const state = newBattle()
+    const { container } = render(<Battle initialState={state} cpuDelayMs={60_000} />)
+    fireEvent.click(screen.getByRole('button', { name: 'End turn' }))
+
+    expect(boardParts(container).every((part) => part.hasAttribute('inert'))).toBe(true)
+    const link = screen.getByRole('link', { name: 'Report a bug' })
+    // inert on any ancestor would stop it being clicked or focused.
+    expect(link.closest('[inert]')).toBeNull()
+    expect(seedIn(link)).toBe(String(state.seed))
+  })
+
+  it('is on the victory screen too, with the match seed', () => {
+    const state = newBattle()
+    state.players[1].hp = 1
+    placeCreature(state, 0, getCard('fire-young-fire-drake'))
+    const { container } = render(<Battle initialState={state} />)
+
+    fireEvent.click(container.querySelector('.creature-slot .card')!)
+    fireEvent.click(screen.getByLabelText('CPU stats'))
+
+    const dialog = screen.getByRole('dialog', { name: 'Player wins!' })
+    const link = within(dialog).getByRole('link', { name: 'Report a bug' })
+    expect(link.closest('[inert]')).toBeNull()
+    expect(seedIn(link)).toBe(String(state.seed))
+  })
+})

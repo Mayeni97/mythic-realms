@@ -504,10 +504,16 @@
 /* ---------- How to Play ---------- */
 
 /* The corner buttons sit outside the locked board, so they work on either turn. */
-.corner-buttons {
+/* Top-right row: the version and Report a bug note, then the corner buttons. */
+.top-right {
   position: fixed;
   top: 8px;
   right: 8px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.corner-buttons {
   display: flex;
   gap: 6px;
 }

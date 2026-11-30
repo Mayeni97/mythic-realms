@@ -244,6 +244,19 @@ describe('saved packs', () => {
     expect(loadedPacks()?.session.choice).toEqual(['Fire', 'Water'])
   })
 
+  it('loads the packs with an empty deck when only the saved deck has an unknown card', () => {
+    const session = finishedSession()
+    saveSavedPacks({ session, deck: keptPool(session).slice(0, 3) })
+    const data = JSON.parse(window.localStorage.getItem(SAVE_KEY)!)
+    data.deck[1] = 'fire-card-from-the-future'
+    window.localStorage.setItem(SAVE_KEY, JSON.stringify(data))
+
+    const result = loadSavedPacks()
+    expect(result.status).toBe('loaded')
+    expect(loadedPacks()?.session.packs.map((pack) => pack.map((card) => card.id))).toEqual(data.packs)
+    expect(loadedPacks()?.deck).toEqual([])
+  })
+
   it('says "an older version" for a save made before versions were stored', () => {
     saveWithUnknownCard(undefined)
     expect(loadSavedPacks()).toEqual({ status: 'unknownCards', savedVersion: null })

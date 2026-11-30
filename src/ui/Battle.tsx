@@ -574,8 +574,6 @@ export function Battle({
         revealedTrap={revealed?.owner === index ? revealed.card : null}
         onGraveyardClick={isEnemy ? undefined : () => setGraveyardOpen(true)}
         risingCard={rising?.owner === index ? rising.card : null}
-        // The version and Report a bug link sit under the CPU's stats, clear of anything clickable.
-        infoFooter={isEnemy ? <ReleaseNote seed={state.seed} placement="inline" /> : undefined}
       />
     )
   }
@@ -645,15 +643,20 @@ export function Battle({
         Seed {state.seed}
       </div>
 
-      {/* Outside the locked board, so they work on either player's turn, but not under a popup.
-          Your graveyard can be looked through at any time; the CPU waits while it is open. */}
-      <div className="corner-buttons" inert={popupOpen || gameOver}>
-        <button type="button" className="graveyard-button" onClick={() => setGraveyardOpen(true)}>
-          Graveyard ({human.graveyard.length})
-        </button>
-        <button type="button" className="guide-button" ref={guideButtonRef} onClick={() => setGuideOpen(true)}>
-          How to play
-        </button>
+      <div className="top-right">
+        {/* Never locked, so a bug can be reported on either player's turn, or if the CPU's turn stalls.
+            Popups and the victory screen cover it; the victory screen has its own link. */}
+        <ReleaseNote seed={state.seed} placement="inline" />
+        {/* Outside the locked board, so they work on either player's turn, but not under a popup.
+            Your graveyard can be looked through at any time; the CPU waits while it is open. */}
+        <div className="corner-buttons" inert={popupOpen || gameOver}>
+          <button type="button" className="graveyard-button" onClick={() => setGraveyardOpen(true)}>
+            Graveyard ({human.graveyard.length})
+          </button>
+          <button type="button" className="guide-button" ref={guideButtonRef} onClick={() => setGuideOpen(true)}>
+            How to play
+          </button>
+        </div>
       </div>
 
       {guideOpen && <HowToPlay onClose={closeGuide} />}
@@ -677,7 +680,7 @@ export function Battle({
         />
       )}
 
-      {state.winner !== null && <VictoryScreen winnerLabel={PLAYER_LABELS[state.winner]} onPlayAgain={playAgain} onNewPacks={onNewPacks} />}
+      {state.winner !== null && <VictoryScreen winnerLabel={PLAYER_LABELS[state.winner]} onPlayAgain={playAgain} onNewPacks={onNewPacks} seed={state.seed} />}
     </main>
   )
 }

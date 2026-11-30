@@ -1,7 +1,7 @@
 // Remembers the player's pack opening and deck in browser storage, so a
 // refresh doesn't lose them (or open new packs). Only card ids are stored, with
-// the game version that saved them. A save holding a card id this version
-// doesn't know (one from a newer or older version) is left untouched and
+// the game version that saved them. Saved packs holding a card id this version
+// doesn't know (one from a newer or older version) are left untouched and
 // reported, so the start screen can say why it can't be loaded. Anything else
 // that doesn't load as a valid session is ignored. If storage is blocked (for
 // example in some private windows), the game still works: the packs and deck
@@ -42,10 +42,10 @@ export function saveSavedPacks({ session, deck }: SavedPacks): void {
 
 /**
  * Load the saved packs and deck. Nothing is ever deleted here:
- *   - a save with a card id this version doesn't know gives 'unknownCards',
+ *   - packs with a card id this version doesn't know give 'unknownCards',
  *   - any other save that isn't a valid session gives 'none',
  *   - otherwise 'loaded'. A saved deck with a card that isn't in the kept packs
- *     (more copies than were kept, say) is thrown away, keeping the packs.
+ *     (an unknown card, or more copies than were kept) is thrown away, keeping the packs.
  */
 export function loadSavedPacks(): LoadResult {
   let data: unknown
@@ -77,11 +77,14 @@ export function unknownCardsMessage(savedVersion: string | null): string {
 
 const KNOWN_IDS = new Set(STARTER_CARDS.map((card) => card.id))
 
-/** True if any card id string in the saved packs or deck isn't a card in this version. */
+/**
+ * True if any card id string in the saved packs isn't a card in this version.
+ * Only the packs are checked: a deck card that isn't in the kept packs (unknown
+ * or not) just leaves the deck empty, keeping the packs (see deckFromIds).
+ */
 function hasUnknownCard(raw: Record<string, unknown>): boolean {
   const packs = Array.isArray(raw.packs) ? raw.packs.filter(Array.isArray).flat() : []
-  const deck = Array.isArray(raw.deck) ? raw.deck : []
-  return [...packs, ...deck].some((id) => typeof id === 'string' && !KNOWN_IDS.has(id))
+  return packs.some((id) => typeof id === 'string' && !KNOWN_IDS.has(id))
 }
 
 /** Rebuild a saved deck, or an empty one if any entry isn't a card id string, or isn't in the pool. */

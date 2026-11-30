@@ -37,12 +37,6 @@ export interface PlayerSideProps {
   onGraveyardClick?: () => void
   /** A creature just revived from the top of this graveyard, shown rising out of it. */
   risingCard?: CardData | null
-  /**
-   * Shown just under the name, HP and mana box (the battle screen puts the
-   * version and Report a bug link here). Kept outside the box, since the
-   * box itself can be clicked to attack this player.
-   */
-  infoFooter?: ReactNode
 }
 
 /** One of your own face down traps, with a small button to look at it. */
@@ -115,19 +109,16 @@ export function PlayerSide(props: PlayerSideProps) {
   return (
     <section className={`player-side side-${position} ${arena}`} aria-label={label}>
       <div className="side-row support-row">
-        <div className="player-info-column">
-          <div
-            className={infoClasses.filter(Boolean).join(' ')}
-            {...clickableProps(props.onPlayerClick)}
-            aria-label={`${label} stats`}
-          >
-            <strong>{label}</strong>
-            <span>❤️ HP {player.hp}</span>
-            <span>
-              💎 Mana {player.mana} · Reserve {player.manaReserve}
-            </span>
-          </div>
-          {props.infoFooter}
+        <div
+          className={infoClasses.filter(Boolean).join(' ')}
+          {...clickableProps(props.onPlayerClick)}
+          aria-label={`${label} stats`}
+        >
+          <strong>{label}</strong>
+          <span>❤️ HP {player.hp}</span>
+          <span>
+            💎 Mana {player.mana} · Reserve {player.manaReserve}
+          </span>
         </div>
         <div className="slot-group">
           {trapSlots.map((trap, i) => {
