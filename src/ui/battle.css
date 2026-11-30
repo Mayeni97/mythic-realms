@@ -497,6 +497,9 @@
   background: #1d1928;
   text-align: center;
 }
+.victory-box button + button {
+  margin-left: 12px;
+}
 
 /* ---------- How to Play ---------- */
 

@@ -4,7 +4,40 @@ export type * from './types'
 export { DEFAULT_SETTINGS } from './settings'
 export { nextRandom, shuffle } from './random'
 export { createMatch } from './match'
-export { MAX_COPIES, randomDeck } from './deck'
+export { MAX_COPIES, deckWarnings, randomDeck, validateDeck } from './deck'
+export {
+  ALL_ELEMENTS,
+  MAX_DISCARDS,
+  PACK_COUNT,
+  PACK_SIZE,
+  PACK_SLOTS,
+  createPackSession,
+  currentPackIndex,
+  discardBlocker,
+  discardPack,
+  discardsLeft,
+  elementsOf,
+  fitsElements,
+  isElementChoice,
+  isOpeningDone,
+  keepPack,
+  keptPool,
+  openPacks,
+  sessionFromIds,
+  usableCount,
+  type ElementChoice,
+  type PackDecision,
+  type PackSession,
+} from './pack'
+export {
+  CPU_COST_TARGETS,
+  CPU_MIN_CHEAP_CARDS,
+  ELEMENT_CHOICES,
+  buildCpuDeck,
+  cardValue,
+  cpuChooseElements,
+  cpuPackDeck,
+} from './cpuDeck'
 export {
   applyAction,
   attack,
