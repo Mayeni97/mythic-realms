@@ -2,7 +2,8 @@
 // made before cards were split into sets: packs, decks and whole matches.
 // It is EXPECTED to change whenever the card pool changes (a card added,
 // removed, reordered or rebalanced, or a new set). A PR that changes the card
-// pool must regenerate the snapshot in that same PR, and say so.
+// pool must run npm run snapshot and commit the new file in that same PR.
+// The snapshot rules live in src/sim/seedSnapshot.ts, shared with that script.
 
 import { describe, expect, it } from 'vitest'
 import { SET_FILES } from '../src/data/sets'
@@ -19,38 +20,8 @@ import {
   setOrder,
   validateSets,
 } from '../src/engine'
-import { runMatch } from '../src/sim/runMatch'
+import { SNAPSHOT_SEEDS, snapshotFor } from '../src/sim/seedSnapshot'
 import snapshot from './fixtures/seedSnapshot.json'
-
-/** Seeds whose card ids are stored plainly, so a failure is easy to read. Later seeds store only hashes. */
-const PLAIN_SEEDS = 5
-
-const ids = (cards: readonly { id: string }[]) => cards.map((card) => card.id)
-
-/** A short SHA-256 hash of a value. The set field is left out, since cards had none before sets. */
-async function hash(value: unknown): Promise<string> {
-  const json = JSON.stringify(value, (key, v: unknown) => (key === 'set' ? undefined : v))
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(json))
-  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('').slice(0, 16)
-}
-
-/** Everything one seed makes, in the same shape as the snapshot. */
-async function snapshotFor(seed: number) {
-  const packs = createPackSession(seed, cpuChooseElements(seed).choice).packs.map(ids)
-  const random = ids(randomDeck(seed).deck)
-  const cpu = ids(cpuPackDeck(seed).deck)
-  const match = runMatch(seed)
-  return {
-    seed,
-    packsHash: await hash(packs),
-    randomDeckHash: await hash(random),
-    cpuDeckHash: await hash(cpu),
-    winner: match.winner,
-    turns: match.turns,
-    logHash: await hash(match.log),
-    ...(seed <= PLAIN_SEEDS ? { packs, randomDeck: random, cpuDeck: cpu } : {}),
-  }
-}
 
 /** A copy of a core card moved into another set under a new id. */
 function cardInSet(set: string, id: string) {
@@ -59,7 +30,7 @@ function cardInSet(set: string, id: string) {
 
 describe('seed snapshot', () => {
   it('covers seeds 1 to 200', () => {
-    expect(snapshot.map((entry) => entry.seed)).toEqual(Array.from({ length: 200 }, (_, i) => i + 1))
+    expect(snapshot.map((entry) => entry.seed)).toEqual(Array.from({ length: SNAPSHOT_SEEDS }, (_, i) => i + 1))
   })
 
   it('gives the same packs, decks and matches for every seed as before card sets', async () => {
