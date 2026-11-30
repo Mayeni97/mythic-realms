@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
-    "simulate": "tsx scripts/simulate.ts"
+    "simulate": "tsx scripts/simulate.ts",
+    "fuzz": "tsx scripts/fuzz.ts"
   },
   "dependencies": {
     "react": "^19.3.1",
