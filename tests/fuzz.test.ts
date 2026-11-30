@@ -16,6 +16,7 @@ import {
   type FuzzResult,
 } from '../src/sim/runMatch'
 import { ruleOf, shrinkFailure } from '../src/sim/shrink'
+import { LONG_TEST_MS } from './helpers'
 
 const NOW = new Date('2026-11-30T00:00:00Z')
 
@@ -67,11 +68,13 @@ describe('runFuzzMatch', () => {
     expect(runFuzzMatch(setupFromSeed(5))).toEqual(runFuzzMatch(setupFromSeed(5)))
   })
 
+  // About 1.5 seconds on its own, but around 4 when the full suite runs other
+  // match-heavy files in parallel, so it gets the same long limit as those tests.
   it('plays clean matches for the first 50 seeds', () => {
     for (let seed = 0; seed < 50; seed++) {
       expect(runFuzzMatch(setupFromSeed(seed)).failure).toBeNull()
     }
-  })
+  }, LONG_TEST_MS)
 
   it('reports a thrown error as a failure instead of crashing', () => {
     // No card pool can fill a 1,000 card random deck with 3 copies each, so deck building throws.

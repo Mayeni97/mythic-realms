@@ -33,7 +33,6 @@ Ideas to look at once the basic building blocks are done (after Milestone F). No
 - [x] Simulator: npm run simulate plays 1,000 seeded CPU vs CPU matches, checks invariants after every action (never stuck, stats within limits, every match ends within 100 turns), saves the seed of any failure, and writes reports/balance.md with win rates, game length, win rate per card and how often effects and traps fire. Run after F2.
 - [ ] CI checks: GitHub Actions runs tests, lint and build on every pull request, with branch protection on main. The simulator runs 200 matches per pull request and 1,000 every night.
 - [ ] Watch mode: CPU plays CPU on screen, for testing and balance checks.
-- [ ] Flaky test: tests/fuzz.test.ts "plays clean matches for the first 50 seeds" sometimes goes over its 5 second limit when the full suite runs (it takes about 1.2 seconds on its own). Fix in its own PR.
 
 ## Deferred edge cases
 Issues that can't happen with the current cards (rule 7 in CLAUDE.md). Recheck when new cards are added.
