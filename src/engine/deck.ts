@@ -3,6 +3,8 @@
 // settings.deckSize cards (40) from cards.json, with at most MAX_COPIES of any card.
 // A fusion card only goes in a deck that already holds both of its materials.
 // The same seed always builds the same deck.
+// It also checks decks the player builds from their opened packs (validateDeck)
+// and lists cards in them that may be hard to play (deckWarnings).
 
 import { STARTER_CARDS, isFusion } from './cards'
 import { nextRandom } from './random'
@@ -43,4 +45,61 @@ export function randomDeck(
     deck.push(card)
   }
   return { deck, rngState: rng }
+}
+
+/** How many copies of each card id the cards hold. */
+function countCopies(cards: readonly Card[]): Map<string, number> {
+  const copies = new Map<string, number>()
+  for (const card of cards) copies.set(card.id, (copies.get(card.id) ?? 0) + 1)
+  return copies
+}
+
+/**
+ * Check a deck built from a pool of opened cards. Returns every problem found
+ * (an empty list means the deck is valid): the deck must have exactly `size`
+ * cards, at most MAX_COPIES of any card, and no more copies of a card than the pool has.
+ */
+export function validateDeck(
+  deck: readonly Card[],
+  pool: readonly Card[],
+  size = DEFAULT_SETTINGS.deckSize,
+): string[] {
+  const problems: string[] = []
+  if (deck.length !== size) problems.push(`The deck has ${deck.length} cards; it needs exactly ${size}`)
+  const inPool = countCopies(pool)
+  for (const [id, count] of countCopies(deck)) {
+    const name = deck.find((card) => card.id === id)?.name ?? id
+    if (count > MAX_COPIES) problems.push(`${name}: ${count} copies, but at most ${MAX_COPIES} are allowed`)
+    const owned = inPool.get(id) ?? 0
+    if (count > owned) problems.push(`${name}: ${count} in the deck, but only ${owned} in your pool`)
+  }
+  return problems
+}
+
+/**
+ * Warnings for cards that are allowed but may be hard to play: a fusion card
+ * without both materials in the deck, an evolved creature without its earlier
+ * form, or an upgraded environment without the environment it upgrades from.
+ * One warning per card, however many copies.
+ */
+export function deckWarnings(deck: readonly Card[]): string[] {
+  const ids = new Set(deck.map((card) => card.id))
+  const nameOf = (id: string) => STARTER_CARDS.find((card) => card.id === id)?.name ?? id
+  const warnings: string[] = []
+  const seen = new Set<string>()
+  for (const card of deck) {
+    if (seen.has(card.id)) continue
+    seen.add(card.id)
+    if (isFusion(card)) {
+      const missing = card.fusionOf.filter((id) => !ids.has(id))
+      if (missing.length > 0) warnings.push(`${card.name} needs ${missing.map(nameOf).join(' and ')} to fuse`)
+    }
+    if (card.evolvesFrom !== '' && !ids.has(card.evolvesFrom)) {
+      warnings.push(`${card.name} evolves from ${nameOf(card.evolvesFrom)}, which isn't in your deck`)
+    }
+    if (card.upgradesFrom && !ids.has(card.upgradesFrom)) {
+      warnings.push(`${card.name} upgrades from ${nameOf(card.upgradesFrom)}, which isn't in your deck`)
+    }
+  }
+  return warnings
 }

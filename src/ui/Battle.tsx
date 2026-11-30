@@ -99,8 +99,8 @@ function sameTarget(a: AttackTarget, b: AttackTarget): boolean {
 }
 
 /** The first match uses ?seed=... from the page address if there is one, otherwise a random seed. */
-function firstMatch(): MatchState {
-  return newBattle(seedFromAddress(window.location.search) ?? randomSeed())
+function firstMatch(newMatch: (seed: number) => MatchState): MatchState {
+  return newMatch(seedFromAddress(window.location.search) ?? randomSeed())
 }
 
 /**
@@ -128,6 +128,10 @@ export interface BattleProps {
   trapRevealMs?: number
   /** How long a top revived creature is shown rising from the graveyard, in milliseconds. */
   reviveRiseMs?: number
+  /** Starts a match from a seed, for the first match and Play again. Defaults to two random decks. */
+  newMatch?: (seed: number) => MatchState
+  /** Set for a match with a pack deck: the victory screen then offers New packs. */
+  onNewPacks?: () => void
 }
 
 export function Battle({
@@ -135,8 +139,10 @@ export function Battle({
   cpuDelayMs = CPU_DELAY_MS,
   trapRevealMs = TRAP_REVEAL_MS,
   reviveRiseMs = REVIVE_RISE_MS,
+  newMatch = newBattle,
+  onNewPacks,
 }: BattleProps) {
-  const [state, setState] = useState<MatchState>(() => initialState ?? firstMatch())
+  const [state, setState] = useState<MatchState>(() => initialState ?? firstMatch(newMatch))
   const [attackerUid, setAttackerUid] = useState<number | null>(null)
   /** An evolve card that could evolve more than one creature, waiting for the player to pick one. */
   const [evolveCardUid, setEvolveCardUid] = useState<number | null>(null)
@@ -573,7 +579,7 @@ export function Battle({
 
   function playAgain() {
     // Start the new match first, so Play again works even if the address can't be changed.
-    setState(newBattle(randomSeed()))
+    setState(newMatch(randomSeed()))
     setAttackerUid(null)
     setEvolveCardUid(null)
     setMessage(null)
@@ -668,7 +674,7 @@ export function Battle({
         />
       )}
 
-      {state.winner !== null && <VictoryScreen winnerLabel={PLAYER_LABELS[state.winner]} onPlayAgain={playAgain} />}
+      {state.winner !== null && <VictoryScreen winnerLabel={PLAYER_LABELS[state.winner]} onPlayAgain={playAgain} onNewPacks={onNewPacks} />}
     </main>
   )
 }

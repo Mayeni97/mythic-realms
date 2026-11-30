@@ -1,8 +1,9 @@
-// Match setup for the battle screen: two starter decks and the match seed.
+// Match setup for the battle screen: the two decks and the match seed, for a
+// quick match (two random decks) or a match with the player's pack deck.
 // This only picks which cards go in each deck and which seed to use; every
 // rule lives in the engine.
 
-import { createMatch, randomDeck, type MatchState } from '../engine'
+import { cpuPackDeck, createMatch, randomDeck, type Card, type MatchState } from '../engine'
 
 /** Fixed seed used when none is given, so tests always get the same match. */
 export const MATCH_SEED = 2026
@@ -36,4 +37,14 @@ export function newBattle(seed = MATCH_SEED): MatchState {
   const player = randomDeck(seed >>> 0)
   const cpu = randomDeck(player.rngState)
   return createMatch(player.deck, cpu.deck, seed)
+}
+
+/**
+ * Start a match with the deck the player built from their packs. The CPU goes
+ * through the same pack step from the seed (choose elements, keep every pack,
+ * build a deck), so the same seed and deck always give the same match.
+ */
+export function newPackBattle(playerDeck: readonly Card[], seed: number): MatchState {
+  const cpu = cpuPackDeck(seed >>> 0)
+  return createMatch(playerDeck, cpu.deck, seed)
 }

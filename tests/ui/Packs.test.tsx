@@ -1,0 +1,185 @@
+// @vitest-environment jsdom
+// The start screen, pack opening, deck builder and saved packs, driven through App.
+
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import App from '../../src/App'
+import {
+  PACK_COUNT,
+  PACK_SIZE,
+  buildCpuDeck,
+  createPackSession,
+  getCard,
+  keepPack,
+  keptPool,
+  type PackSession,
+} from '../../src/engine'
+import { clearSavedPacks, loadSavedPacks, saveSavedPacks } from '../../src/ui/deckStorage'
+import { markGuideSeen } from '../../src/ui/guideStorage'
+import { VictoryScreen } from '../../src/ui/VictoryScreen'
+
+afterEach(cleanup)
+beforeEach(() => {
+  clearSavedPacks()
+  markGuideSeen()
+})
+
+const button = (name: string | RegExp) => screen.getByRole('button', { name })
+const packCards = (container: HTMLElement) => container.querySelectorAll('.pack-card')
+
+/** A session with every pack kept. */
+function finishedSession(seed = 11): PackSession {
+  let s = createPackSession(seed, ['Fire', 'Water'])
+  for (let i = 0; i < PACK_COUNT; i++) s = keepPack(s)
+  return s
+}
+
+describe('start screen', () => {
+  it('offers Open packs and Quick match', () => {
+    render(<App />)
+    expect(button('Open packs')).toBeDefined()
+    fireEvent.click(button('Quick match'))
+    expect(button('End turn')).toBeDefined()
+  })
+})
+
+describe('pack opening', () => {
+  it('needs two elements, then opens 15 card packs with Keep, Discard and the discards left', () => {
+    const { container } = render(<App />)
+    fireEvent.click(button('Open packs'))
+
+    const open = button('Open packs') as HTMLButtonElement
+    expect(open.disabled).toBe(true)
+    fireEvent.click(button('Fire'))
+    expect(open.disabled).toBe(true)
+    fireEvent.click(button('Water'))
+    expect(button('Fire').getAttribute('aria-pressed')).toBe('true')
+    expect(open.disabled).toBe(false)
+    fireEvent.click(open)
+
+    expect(screen.getByRole('heading', { name: 'Pack 1 of 5' })).toBeDefined()
+    expect(packCards(container)).toHaveLength(PACK_SIZE)
+    expect(screen.getByText('2 discards left')).toBeDefined()
+
+    fireEvent.click(button('Discard pack'))
+    expect(screen.getByRole('heading', { name: 'Pack 2 of 5' })).toBeDefined()
+    expect(screen.getByText('1 discard left')).toBeDefined()
+    expect(loadSavedPacks()?.session.decisions).toEqual(['discarded'])
+  })
+
+  it('picks a third element in place of the oldest one', () => {
+    render(<App />)
+    fireEvent.click(button('Open packs'))
+    for (const element of ['Fire', 'Water', 'Earth']) fireEvent.click(button(element))
+    expect(button('Fire').getAttribute('aria-pressed')).toBe('false')
+    expect(button('Water').getAttribute('aria-pressed')).toBe('true')
+    expect(button('Earth').getAttribute('aria-pressed')).toBe('true')
+  })
+
+  it('turns Discard off once no discards are left', () => {
+    render(<App />)
+    fireEvent.click(button('Open packs'))
+    fireEvent.click(button('Mixed (all six)'))
+    fireEvent.click(button('Discard pack'))
+    fireEvent.click(button('Discard pack'))
+    expect((button('Discard pack') as HTMLButtonElement).disabled).toBe(true)
+    expect(screen.getByText('0 discards left')).toBeDefined()
+  })
+
+  it('goes to the deck builder after the last pack', () => {
+    render(<App />)
+    fireEvent.click(button('Open packs'))
+    fireEvent.click(button('Mixed (all six)'))
+    for (let i = 0; i < PACK_COUNT; i++) fireEvent.click(button('Keep pack'))
+    expect(screen.getByRole('heading', { name: `Your pool (${PACK_COUNT * PACK_SIZE} cards)` })).toBeDefined()
+    expect(screen.getByRole('heading', { name: 'Deck: 0 / 40' })).toBeDefined()
+  })
+
+  it('carries on with the same pack after a refresh, instead of opening new ones', () => {
+    const session = keepPack(createPackSession(4, ['Earth', 'Wind']))
+    saveSavedPacks({ session, deck: [] })
+    const { container } = render(<App />)
+    expect(screen.getByText('Carry on with your saved packs and deck.')).toBeDefined()
+    fireEvent.click(button('Open packs'))
+
+    expect(screen.getByRole('heading', { name: 'Pack 2 of 5' })).toBeDefined()
+    const shown = [...packCards(container)].map((el) => el.querySelector('.card')?.getAttribute('aria-label'))
+    expect(shown).toEqual(session.packs[1].map((c) => c.name))
+  })
+})
+
+describe('deck builder', () => {
+  function renderBuilder(session: PackSession, deck = buildCpuDeck(keptPool(session))) {
+    saveSavedPacks({ session, deck })
+    render(<App />)
+    fireEvent.click(button('Open packs'))
+  }
+
+  it('only starts a match with a valid 40 card deck', () => {
+    renderBuilder(finishedSession())
+    const start = button('Start match') as HTMLButtonElement
+    expect(start.disabled).toBe(false)
+
+    const deckList = within(screen.getByRole('region', { name: 'Your deck' }))
+    fireEvent.click(deckList.getAllByRole('button', { name: /^Take .* out, \d in deck$/ })[0])
+    expect(screen.getByRole('heading', { name: 'Deck: 39 / 40' })).toBeDefined()
+    expect(start.disabled).toBe(true)
+  })
+
+  it('adds a pool card to the deck on click, and saves the deck', () => {
+    renderBuilder(finishedSession(), [])
+    const pool = within(screen.getByRole('region', { name: 'Your pool' }))
+    fireEvent.click(pool.getAllByRole('button')[0])
+    expect(screen.getByRole('heading', { name: 'Deck: 1 / 40' })).toBeDefined()
+    expect(loadSavedPacks()?.deck).toHaveLength(1)
+  })
+
+  it('shows a mana cost chart for the deck', () => {
+    const session = finishedSession()
+    const deck = buildCpuDeck(keptPool(session))
+    renderBuilder(session, deck)
+    const cheap = deck.filter((c) => c.cost === 1).length
+    expect(screen.getByLabelText(`Cost 1: ${cheap} cards`)).toBeDefined()
+  })
+
+  it('warns about a fusion card without its materials', () => {
+    // Find a session whose pool has Steam Hydra, then put it in the deck alone.
+    let session = finishedSession(1)
+    for (let seed = 1; !keptPool(session).some((c) => c.id === 'fire-steam-hydra'); seed++) session = finishedSession(seed)
+    renderBuilder(session, [getCard('fire-steam-hydra')])
+    expect(within(screen.getByRole('list', { name: 'Warnings' })).getByText(/Steam Hydra needs/)).toBeDefined()
+  })
+
+  it('throws the pool away only after confirming Open new packs', () => {
+    renderBuilder(finishedSession())
+    fireEvent.click(button('Open new packs'))
+    expect(loadSavedPacks()).not.toBeNull()
+    fireEvent.click(button('Throw away this pool'))
+    expect(loadSavedPacks()).toBeNull()
+    expect(screen.getByRole('heading', { name: 'Choose your elements' })).toBeDefined()
+  })
+
+  it('starts a match with the deck', () => {
+    renderBuilder(finishedSession())
+    fireEvent.click(button('Start match'))
+    expect(button('End turn')).toBeDefined()
+  })
+})
+
+describe('victory screen after a pack match', () => {
+  it('offers Same deck and New packs', () => {
+    const onPlayAgain = vi.fn()
+    const onNewPacks = vi.fn()
+    render(<VictoryScreen winnerLabel="You" onPlayAgain={onPlayAgain} onNewPacks={onNewPacks} />)
+    fireEvent.click(button('Same deck'))
+    fireEvent.click(button('New packs'))
+    expect(onPlayAgain).toHaveBeenCalledOnce()
+    expect(onNewPacks).toHaveBeenCalledOnce()
+  })
+
+  it('still offers only Play again after a quick match', () => {
+    render(<VictoryScreen winnerLabel="You" onPlayAgain={() => {}} />)
+    expect(button('Play again')).toBeDefined()
+    expect(screen.queryByRole('button', { name: 'New packs' })).toBeNull()
+  })
+})

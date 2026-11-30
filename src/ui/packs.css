@@ -1,0 +1,246 @@
+/* Styles for the start screen, pack opening and deck builder. Desktop size, like the battle screen. */
+
+.screen {
+  width: 1200px;
+  margin: 0 auto;
+  padding: 16px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.screen h2 {
+  margin: 0;
+}
+
+.hint {
+  margin: 0;
+  color: #b8b0cc;
+  font-size: 0.9rem;
+}
+
+.big-button {
+  font: inherit;
+  font-weight: 600;
+  padding: 10px 24px;
+  border-radius: 8px;
+  border: none;
+  background: #8a7cc4;
+  color: #14111c;
+  cursor: pointer;
+}
+.big-button.secondary {
+  background: #3a3350;
+  color: #e8e4f0;
+}
+.big-button.danger {
+  background: #c4566a;
+  color: #14111c;
+}
+.big-button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.big-button:focus-visible,
+.element-button:focus-visible,
+.deck-row:focus-visible {
+  outline: 3px solid #ffd24a;
+  outline-offset: 2px;
+}
+
+/* ---------- Start screen ---------- */
+
+.start-screen h1 {
+  font-size: 3rem;
+  letter-spacing: 0.04em;
+  margin: 2rem 0 1rem;
+}
+.start-buttons {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+.start-buttons .big-button {
+  min-width: 220px;
+  margin-top: 12px;
+}
+
+/* ---------- Pack opening ---------- */
+
+.element-buttons {
+  display: flex;
+  gap: 10px;
+}
+.element-button {
+  font: inherit;
+  font-weight: 600;
+  padding: 12px 20px;
+  border-radius: 8px;
+  border: 3px solid transparent;
+  color: #e8e4f0;
+  cursor: pointer;
+}
+.element-button[aria-pressed='true'] {
+  border-color: #ffd24a;
+}
+.element-button.element-fire { background: #6b2a1c; }
+.element-button.element-water { background: #1c3f6b; }
+.element-button.element-earth { background: #5a4424; }
+.element-button.element-wind { background: #1f5650; }
+.element-button.element-light { background: #6b5d1c; }
+.element-button.element-shadow { background: #3f2457; }
+
+.pack-cards {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  perspective: 800px;
+}
+
+/* Each card starts edge-on and turns to face the player. */
+.pack-card {
+  animation: pack-flip 320ms ease-out both;
+}
+@keyframes pack-flip {
+  from {
+    transform: rotateY(90deg);
+    opacity: 0;
+  }
+  to {
+    transform: rotateY(0deg);
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pack-card {
+    animation: none;
+  }
+}
+
+.pack-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.discards-left {
+  font-weight: 600;
+}
+
+/* ---------- Deck builder ---------- */
+
+.builder-screen {
+  flex-direction: row;
+  align-items: flex-start;
+}
+.builder-pool {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.pool-cards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.pool-card {
+  position: relative;
+}
+.copies-badge {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  padding: 1px 6px;
+  border-radius: 10px;
+  background: #14111c;
+  color: #e8e4f0;
+  font-size: 0.75rem;
+}
+
+.builder-deck {
+  width: 300px;
+  position: sticky;
+  top: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.deck-count.full {
+  color: #7ee08a;
+}
+
+.mana-chart {
+  margin: 0;
+  height: 110px;
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+}
+.mana-bar {
+  flex: 1;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  font-size: 0.75rem;
+}
+.mana-bar-fill {
+  width: 100%;
+  min-height: 2px;
+  background: #5b8fd6;
+  border-radius: 3px 3px 0 0;
+}
+
+.deck-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 360px;
+  overflow-y: auto;
+}
+.deck-row {
+  font: inherit;
+  width: 100%;
+  display: flex;
+  gap: 8px;
+  padding: 4px 8px;
+  border: none;
+  border-radius: 4px;
+  background: #241f33;
+  color: #e8e4f0;
+  cursor: pointer;
+  text-align: left;
+  margin-bottom: 2px;
+}
+.deck-row:hover {
+  background: #3a3350;
+}
+.deck-row-cost {
+  width: 1.5em;
+  font-weight: 700;
+  color: #9cc0f0;
+}
+.deck-row-name {
+  flex: 1;
+}
+
+.deck-warnings {
+  margin: 0;
+  padding: 8px 12px;
+  list-style: none;
+  border-radius: 6px;
+  background: #3d3218;
+  color: #ffd98a;
+  font-size: 0.85rem;
+}
+
+.builder-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
