@@ -1,10 +1,14 @@
 // Remembers the player's pack opening and deck in browser storage, so a
-// refresh doesn't lose them (or open new packs). Only card ids are stored, and
-// anything that doesn't load as a valid session is ignored. If storage is
-// blocked (for example in some private windows), the game still works: the
-// packs and deck just aren't remembered.
+// refresh doesn't lose them (or open new packs). Only card ids are stored, with
+// the game version that saved them. A save holding a card id this version
+// doesn't know (one from a newer or older version) is left untouched and
+// reported, so the start screen can say why it can't be loaded. Anything else
+// that doesn't load as a valid session is ignored. If storage is blocked (for
+// example in some private windows), the game still works: the packs and deck
+// just aren't remembered.
 
-import { getCard, keptPool, sessionFromIds, type Card, type PackSession } from '../engine'
+import { STARTER_CARDS, getCard, keptPool, sessionFromIds, type Card, type PackSession } from '../engine'
+import { VERSION, VERSION_LABEL } from './release'
 
 const SAVE_KEY = 'mythic-realms:packs'
 
@@ -14,8 +18,16 @@ export interface SavedPacks {
   deck: Card[]
 }
 
+/** What loading found: nothing usable, the saved packs and deck, or a save with cards this version doesn't know. */
+export type LoadResult =
+  | { status: 'none' }
+  | { status: 'loaded'; saved: SavedPacks }
+  /** The save is kept as it is. savedVersion is null for saves made before versions were stored. */
+  | { status: 'unknownCards'; savedVersion: string | null }
+
 export function saveSavedPacks({ session, deck }: SavedPacks): void {
   const data = {
+    version: VERSION,
     choice: session.choice,
     packs: session.packs.map((pack) => pack.map((card) => card.id)),
     decisions: session.decisions,
@@ -29,24 +41,47 @@ export function saveSavedPacks({ session, deck }: SavedPacks): void {
 }
 
 /**
- * The saved packs and deck, or null if nothing valid is saved. A saved deck
- * with a card that isn't in the kept packs (more copies than were kept, say)
- * is thrown away, keeping the packs.
+ * Load the saved packs and deck. Nothing is ever deleted here:
+ *   - a save with a card id this version doesn't know gives 'unknownCards',
+ *   - any other save that isn't a valid session gives 'none',
+ *   - otherwise 'loaded'. A saved deck with a card that isn't in the kept packs
+ *     (more copies than were kept, say) is thrown away, keeping the packs.
  */
-export function loadSavedPacks(): SavedPacks | null {
+export function loadSavedPacks(): LoadResult {
   let data: unknown
   try {
     const text = window.localStorage.getItem(SAVE_KEY)
-    if (text === null) return null
+    if (text === null) return { status: 'none' }
     data = JSON.parse(text)
   } catch {
-    return null
+    return { status: 'none' }
   }
-  if (typeof data !== 'object' || data === null) return null
+  if (typeof data !== 'object' || data === null) return { status: 'none' }
   const raw = data as Record<string, unknown>
+  if (hasUnknownCard(raw)) {
+    return { status: 'unknownCards', savedVersion: typeof raw.version === 'string' ? raw.version : null }
+  }
   const session = sessionFromIds(raw.choice, raw.packs, raw.decisions)
-  if (!session) return null
-  return { session, deck: deckFromIds(raw.deck, keptPool(session)) }
+  if (!session) return { status: 'none' }
+  return { status: 'loaded', saved: { session, deck: deckFromIds(raw.deck, keptPool(session)) } }
+}
+
+/** What the start screen says when the saved packs hold cards this version doesn't know. */
+export function unknownCardsMessage(savedVersion: string | null): string {
+  const madeWith = savedVersion === null ? 'an older version' : `version v${savedVersion}`
+  return (
+    `Your saved packs were made with ${madeWith} and can't be loaded in ${VERSION_LABEL}. ` +
+    "They're kept in case you switch back. Opening new packs will replace them."
+  )
+}
+
+const KNOWN_IDS = new Set(STARTER_CARDS.map((card) => card.id))
+
+/** True if any card id string in the saved packs or deck isn't a card in this version. */
+function hasUnknownCard(raw: Record<string, unknown>): boolean {
+  const packs = Array.isArray(raw.packs) ? raw.packs.filter(Array.isArray).flat() : []
+  const deck = Array.isArray(raw.deck) ? raw.deck : []
+  return [...packs, ...deck].some((id) => typeof id === 'string' && !KNOWN_IDS.has(id))
 }
 
 /** Rebuild a saved deck, or an empty one if any entry isn't a card id string, or isn't in the pool. */

@@ -14,7 +14,8 @@ import {
   keptPool,
   type PackSession,
 } from '../../src/engine'
-import { clearSavedPacks, loadSavedPacks, saveSavedPacks } from '../../src/ui/deckStorage'
+import { clearSavedPacks, loadSavedPacks, saveSavedPacks, unknownCardsMessage } from '../../src/ui/deckStorage'
+import { VERSION, VERSION_LABEL } from '../../src/ui/release'
 import { markGuideSeen } from '../../src/ui/guideStorage'
 import { VictoryScreen } from '../../src/ui/VictoryScreen'
 
@@ -24,8 +25,15 @@ beforeEach(() => {
   markGuideSeen()
 })
 
+const SAVE_KEY = 'mythic-realms:packs'
 const button = (name: string | RegExp) => screen.getByRole('button', { name })
 const packCards = (container: HTMLElement) => container.querySelectorAll('.pack-card')
+
+/** The saved packs and deck if they load, otherwise null. */
+function loadedPacks() {
+  const result = loadSavedPacks()
+  return result.status === 'loaded' ? result.saved : null
+}
 
 /** A session with every pack kept. */
 function finishedSession(seed = 11): PackSession {
@@ -40,6 +48,24 @@ describe('start screen', () => {
     expect(button('Open packs')).toBeDefined()
     fireEvent.click(button('Quick match'))
     expect(button('End turn')).toBeDefined()
+  })
+
+  it('shows the version and a Report a bug link with no seed', () => {
+    render(<App />)
+    expect(screen.getByLabelText('Game version').textContent).toBe(VERSION_LABEL)
+    const link = screen.getByRole('link', { name: 'Report a bug' }) as HTMLAnchorElement
+    expect(link.target).toBe('_blank')
+    const body = new URL(link.href).searchParams.get('body')!
+    expect(body).toContain(`## Seed\nnone`)
+  })
+
+  it('shows the version and a Report a bug link with the match seed on the battle screen', () => {
+    render(<App />)
+    fireEvent.click(button('Quick match'))
+    const seed = screen.getByLabelText('Match seed').textContent!.replace('Seed ', '')
+    expect(screen.getByLabelText('Game version').textContent).toBe(VERSION_LABEL)
+    const body = new URL((screen.getByRole('link', { name: 'Report a bug' }) as HTMLAnchorElement).href).searchParams.get('body')!
+    expect(body).toContain(`## Seed\n${seed}`)
   })
 })
 
@@ -64,7 +90,7 @@ describe('pack opening', () => {
     fireEvent.click(button('Discard pack'))
     expect(screen.getByRole('heading', { name: 'Pack 2 of 5' })).toBeDefined()
     expect(screen.getByText('1 discard left')).toBeDefined()
-    expect(loadSavedPacks()?.session.decisions).toEqual(['discarded'])
+    expect(loadedPacks()?.session.decisions).toEqual(['discarded'])
   })
 
   it('picks a third element in place of the oldest one', () => {
@@ -131,7 +157,7 @@ describe('deck builder', () => {
     const pool = within(screen.getByRole('region', { name: 'Your pool' }))
     fireEvent.click(pool.getAllByRole('button')[0])
     expect(screen.getByRole('heading', { name: 'Deck: 1 / 40' })).toBeDefined()
-    expect(loadSavedPacks()?.deck).toHaveLength(1)
+    expect(loadedPacks()?.deck).toHaveLength(1)
   })
 
   it('shows a mana cost chart for the deck', () => {
@@ -153,9 +179,9 @@ describe('deck builder', () => {
   it('throws the pool away only after confirming Open new packs', () => {
     renderBuilder(finishedSession())
     fireEvent.click(button('Open new packs'))
-    expect(loadSavedPacks()).not.toBeNull()
+    expect(loadedPacks()).not.toBeNull()
     fireEvent.click(button('Throw away this pool'))
-    expect(loadSavedPacks()).toBeNull()
+    expect(loadedPacks()).toBeNull()
     expect(screen.getByRole('heading', { name: 'Choose your elements' })).toBeDefined()
   })
 
@@ -170,16 +196,58 @@ describe('saved packs', () => {
   it('opens the app with an empty deck when a saved deck entry is not a card id', () => {
     const session = finishedSession()
     saveSavedPacks({ session, deck: keptPool(session).slice(0, 3) })
-    const key = 'mythic-realms:packs'
-    const data = JSON.parse(window.localStorage.getItem(key)!)
+    const data = JSON.parse(window.localStorage.getItem(SAVE_KEY)!)
     // An object whose toString is null can't be turned into text with String().
     data.deck[1] = { toString: null }
-    window.localStorage.setItem(key, JSON.stringify(data))
+    window.localStorage.setItem(SAVE_KEY, JSON.stringify(data))
 
-    expect(loadSavedPacks()?.deck).toEqual([])
+    expect(loadedPacks()?.deck).toEqual([])
     render(<App />)
     fireEvent.click(button('Open packs'))
     expect(screen.getByRole('heading', { name: 'Deck: 0 / 40' })).toBeDefined()
+  })
+
+  it('saves the game version with the packs', () => {
+    saveSavedPacks({ session: finishedSession(), deck: [] })
+    expect(JSON.parse(window.localStorage.getItem(SAVE_KEY)!).version).toBe(VERSION)
+  })
+
+  /** Save a finished session, then swap one pack card for an id this version doesn't know. Returns the stored text. */
+  function saveWithUnknownCard(version: string | undefined): string {
+    saveSavedPacks({ session: finishedSession(), deck: [] })
+    const data = JSON.parse(window.localStorage.getItem(SAVE_KEY)!)
+    data.version = version
+    data.packs[4][0] = 'fire-card-from-the-future'
+    const text = JSON.stringify(data)
+    window.localStorage.setItem(SAVE_KEY, text)
+    return text
+  }
+
+  it('keeps a save with an unknown card untouched and says why it cannot be loaded', () => {
+    const text = saveWithUnknownCard('0.2.0')
+    expect(loadSavedPacks()).toEqual({ status: 'unknownCards', savedVersion: '0.2.0' })
+
+    render(<App />)
+    expect(screen.getByRole('status').textContent).toBe(
+      `Your saved packs were made with version v0.2.0 and can't be loaded in ${VERSION_LABEL}. ` +
+        "They're kept in case you switch back. Opening new packs will replace them.",
+    )
+    expect(screen.queryByText('Carry on with your saved packs and deck.')).toBeNull()
+    expect(window.localStorage.getItem(SAVE_KEY)).toBe(text)
+
+    // Opening new packs is the way forward, and replaces the old save.
+    fireEvent.click(button('Open packs'))
+    expect(window.localStorage.getItem(SAVE_KEY)).toBe(text)
+    fireEvent.click(button('Fire'))
+    fireEvent.click(button('Water'))
+    fireEvent.click(button('Open packs'))
+    expect(loadedPacks()?.session.choice).toEqual(['Fire', 'Water'])
+  })
+
+  it('says "an older version" for a save made before versions were stored', () => {
+    saveWithUnknownCard(undefined)
+    expect(loadSavedPacks()).toEqual({ status: 'unknownCards', savedVersion: null })
+    expect(unknownCardsMessage(null)).toMatch(/^Your saved packs were made with an older version and/)
   })
 })
 

@@ -15,7 +15,7 @@ import {
 } from './engine'
 import { Battle } from './ui/Battle'
 import { DeckBuilder } from './ui/DeckBuilder'
-import { clearSavedPacks, loadSavedPacks, saveSavedPacks, type SavedPacks } from './ui/deckStorage'
+import { clearSavedPacks, loadSavedPacks, saveSavedPacks, unknownCardsMessage, type SavedPacks } from './ui/deckStorage'
 import { newPackBattle, randomSeed } from './ui/matchSetup'
 import { PackOpening } from './ui/PackOpening'
 import { StartScreen } from './ui/StartScreen'
@@ -24,11 +24,18 @@ type Screen = 'start' | 'packs' | 'builder' | 'quickMatch' | 'packMatch'
 
 function App() {
   const [screen, setScreen] = useState<Screen>('start')
-  const [saved, setSaved] = useState<SavedPacks | null>(() => loadSavedPacks())
+  // Load once. A save this version can't read stays in storage untouched; the
+  // start screen says why, until the player starts something that replaces it.
+  const [firstLoad] = useState(loadSavedPacks)
+  const [saved, setSaved] = useState<SavedPacks | null>(firstLoad.status === 'loaded' ? firstLoad.saved : null)
+  const [saveMessage, setSaveMessage] = useState<string | null>(
+    firstLoad.status === 'unknownCards' ? unknownCardsMessage(firstLoad.savedVersion) : null,
+  )
 
   function update(next: SavedPacks) {
     setSaved(next)
     saveSavedPacks(next)
+    setSaveMessage(null) // the unreadable save has just been replaced
   }
 
   function openPacks() {
@@ -76,7 +83,14 @@ function App() {
       />
     )
   }
-  return <StartScreen hasSavedPacks={saved !== null} onOpenPacks={openPacks} onQuickMatch={() => setScreen('quickMatch')} />
+  return (
+    <StartScreen
+      hasSavedPacks={saved !== null}
+      saveMessage={saveMessage}
+      onOpenPacks={openPacks}
+      onQuickMatch={() => setScreen('quickMatch')}
+    />
+  )
 }
 
 export default App

@@ -23,6 +23,7 @@ Ideas to look at once the basic building blocks are done (after Milestone F). No
 - [ ] Choose which slot a creature goes in, instead of the first empty slot.
 - [ ] Match history panel: a scrollable list of every move and effect from both players, grouped by turn, newest at the bottom. Keep the full history in the match state instead of clearing the log each action.
 - [ ] Your own set traps show face up on your side with a small "Set" tag, instead of face down with a Peek button. CPU traps stay as card backs.
+- [ ] Battle screen fit: in a window 800 pixels tall, the hand runs past the bottom of the window, and the Seed label in the bottom-right corner overlaps the rightmost hand card. Fix in battle screen v2.
 
 
 ## Visuals
@@ -44,7 +45,7 @@ Issues that can't happen with the current cards (rule 7 in CLAUDE.md). Recheck w
 - [ ] Simulator deck size override: runMatch accepts settings but builds both decks at the default 40 cards, so passing a different deckSize makes createMatch throw before the match starts, which stops the whole run instead of reporting one failed match. Nothing passes deckSize today. If a caller ever does, build the decks with the resolved deckSize.
 - [ ] Saved packs aren't checked for sense: sessionFromIds only checks that every card id is real, not that each pack fits the chosen elements, follows the slot layout, or can still make a 40 card deck. Packs edited by hand in browser storage (say, 5 packs of 15 Cinder Wolves) load, and the deck builder can never reach 40. Open new packs still gets the player out. If saves ever come from somewhere less trusted, check each pack against the elements, slots and usableCount before accepting it.
 - [ ] Two tabs overwrite each other's saved packs: each tab loads the saved packs once and then writes its own copy over whatever is stored, so an older tab can overwrite newer progress or bring back packs already thrown away. A failed storage write is also hidden, so the screen can show progress that won't survive a refresh. If it ever matters, listen for the storage event to reload in other tabs, and tell the player when saving fails.
-- [ ] Saved packs lost if cards are removed: sessionFromIds rejects the whole saved session if any card id is unknown, so rolling back a release that added cards (or removing a card later) drops every saved pack and the deck built from them, even if the unknown card was in a discarded pack. Nothing crashes: the save is treated as missing, and opening new packs overwrites it. If it ever matters, keep the save and tell the player it can't be loaded, or drop only the unknown cards and refill those slots.
+- [x] Saved packs lost if cards are removed (fixed in release prep): saves now store the game version, and a save holding a card id this version doesn't know is left untouched in storage while the start screen says it can't be loaded and which version made it. Opening new packs still replaces it. Later option: drop only the unknown cards and refill those slots, so the rest of the save can be used.
 
 ## Done
 - [x] New random seed for every match, with the seed shown in a corner for replays.

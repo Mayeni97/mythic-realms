@@ -40,6 +40,7 @@ import { hasSeenGuide, markGuideSeen } from './guideStorage'
 import { Hand } from './Hand'
 import { HowToPlay } from './HowToPlay'
 import { newBattle, randomSeed, seedFromAddress } from './matchSetup'
+import { ReleaseNote } from './ReleaseNote'
 import { PlayerSide } from './PlayerSide'
 import { TrapChoice } from './TrapChoice'
 import { TurnBar } from './TurnBar'
@@ -573,6 +574,8 @@ export function Battle({
         revealedTrap={revealed?.owner === index ? revealed.card : null}
         onGraveyardClick={isEnemy ? undefined : () => setGraveyardOpen(true)}
         risingCard={rising?.owner === index ? rising.card : null}
+        // The version and Report a bug link sit under the CPU's stats, clear of anything clickable.
+        infoFooter={isEnemy ? <ReleaseNote seed={state.seed} placement="inline" /> : undefined}
       />
     )
   }
