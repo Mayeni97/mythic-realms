@@ -1,7 +1,7 @@
 # Runs the CPU vs CPU simulator (npm run simulate) and uploads its report.
 #   Pull requests: 200 matches from the fixed seed, so every PR plays the same matches.
-#   Nightly (03:00 UTC) and manual runs: 1,000 matches from a seed based on the date
-#   (for example 20261129), so each night covers new matches. The seed is in the report.
+#   Nightly (03:00 UTC) and manual runs: 1,000 matches from the day's own block of seeds
+#   (261129000 to 261129999 on 29 Nov 2026), so each night plays new matches. The seed is in the report.
 # Any invariant failure makes the script exit with 1, which turns the check red.
 name: Simulator
 

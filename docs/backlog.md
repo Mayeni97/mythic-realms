@@ -32,6 +32,7 @@ Ideas to look at once the basic building blocks are done (after Milestone F). No
 Issues that can't happen with the current cards (rule 7 in CLAUDE.md). Recheck when new cards are added.
 - [ ] Environment replacement after game over: if removing the old aura destroys a creature whose onDeath effect ends the match, the new environment is still placed. Decide whether the swap should stop at game over (and what happens to the card and mana), and test it. Only possible with a 0 HP creature.
 - [ ] Stale revive options: getLegalActions lists pendingRevive.optionUids as they are, without checking that those cards are still in the graveyard. Today the options are worked out after the whole action has resolved (finishReviveChoice), and nothing else can happen until the choice is answered, so they can't go stale. If a later card or rule can change the graveyard while a revive choice waits, filter the options in reviveResponses and drop the choice when none are left. The simulator's invariant checker already reports this case.
+- [ ] Simulator report files aren't tied to one run: npm run simulate clears reports/failures/ first and writes reports/balance.md last, so a run stopped halfway leaves new failure files next to the previous report, and two runs in the same folder at once can delete each other's files. CI is safe (one run per job, and a failed run still shows red). If it ever matters, write each run to its own folder, or write a "finished" marker last.
 
 ## Done
 - [x] New random seed for every match, with the seed shown in a corner for replays.
