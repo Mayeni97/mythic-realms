@@ -218,32 +218,48 @@ describe('How to Play guide matches the engine', () => {
     expect(text).toContain('Serene Lake → Frozen Lake and Sunlit Sanctum → Radiant Cathedral')
   })
 
-  it('covers evolving straight away, which the battle screen does when there is no choice to make', () => {
-    // The guide: the steps for evolving mention the instant case, and the choices for the other cases.
-    const how = GUIDE_SECTIONS.flatMap((s) => s.entries).find((e) => e.name === 'Evolving')!.how!
-    expect(how).toMatch(/straight away|at once|immediately/i)
-    expect(how).toMatch(/only one creature/i)
-    expect(how).toMatch(/afford the full cost/i)
-    expect(how).toContain('Play at full cost')
-
-    // The battle screen: one Young Fire Drake on the board, and 2 mana is too little for Fire Drake's
-    // full cost, so clicking Fire Drake evolves at once: no creature to pick, no full cost button.
+  /**
+   * On the battle screen, put a Young Fire Drake (plus `others` more creatures) on your board and
+   * Fire Drake in your hand, give yourself `mana`, and click Fire Drake. Returns whether it evolved
+   * straight away: Fire Drake is on your board, with no creature to pick and no full cost button.
+   */
+  function clickFireDrake(mana: number, others: number): boolean {
     markGuideSeen()
     const state = newBattle()
-    state.players[0].mana = 2
+    state.players[0].mana = mana
     state.players[0].manaReserve = 0
     placeCreature(state, 0, getCard('fire-young-fire-drake'))
+    for (let i = 0; i < others; i++) placeCreature(state, 0, SPROUT)
     const drake = getCard('fire-fire-drake')
-    expect(drake.cost).toBeGreaterThan(2)
     giveToHand(state, 0, drake)
-    const { container } = render(<Battle initialState={state} />)
+    const { container, unmount } = render(<Battle initialState={state} />)
 
     const inHand = [...container.querySelectorAll('.hand .card')].find((c) => c.textContent!.includes(drake.name))!
     fireEvent.click(inHand)
+    const evolved =
+      within(screen.getByRole('region', { name: 'Player' })).queryByText(drake.name) !== null &&
+      screen.queryByRole('button', { name: /Play at full cost/ }) === null
+    unmount()
+    return evolved
+  }
 
-    const playerSide = within(screen.getByRole('region', { name: 'Player' }))
-    expect(playerSide.getByText(drake.name)).toBeDefined()
-    expect(screen.queryByRole('button', { name: /Play at full cost/ })).toBeNull()
+  it('covers evolving straight away, and both reasons the full cost can be out of reach', () => {
+    // The guide: the steps for evolving mention the instant case, both reasons (mana and a
+    // full board), and the choices for the other cases.
+    const how = GUIDE_SECTIONS.flatMap((s) => s.entries).find((e) => e.name === 'Evolving')!.how!
+    expect(how).toMatch(/straight away|at once|immediately/i)
+    expect(how).toMatch(/only one creature/i)
+    expect(how).toMatch(/mana/i)
+    expect(how).toMatch(/board is full|full board/i)
+    expect(how).toContain('Play at full cost')
+
+    const drakeCost = getCard('fire-fire-drake').cost
+    // Not enough mana for Fire Drake's full cost: it evolves straight away.
+    expect(clickFireDrake(drakeCost - 1, 0)).toBe(true)
+    // Plenty of mana, but the board is full, so it can't be summoned: it evolves straight away too.
+    expect(clickFireDrake(99, DEFAULT_SETTINGS.maxCreatures - 1)).toBe(true)
+    // Plenty of mana and room on the board: there's a choice, so nothing happens yet.
+    expect(clickFireDrake(99, 0)).toBe(false)
   })
 
   it('points to the Report a bug link', () => {

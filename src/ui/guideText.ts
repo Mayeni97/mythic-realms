@@ -222,7 +222,7 @@ export const GUIDE_SECTIONS: GuideSection[] = [
           `Turns a creature into its stronger form, for example ${YOUNG_DRAKE.name} into ${DRAKE.name}. It starts at full HP and defense, ` +
           "keeps its equipment, and can't attack that turn unless it has Charge.",
         how:
-          'Click the evolved card in your hand. If only one creature can evolve and you can\'t afford the full cost, it evolves straight away. ' +
+          'Click the evolved card in your hand. If only one creature can evolve and the card can\'t be played at full cost (not enough mana, or your board is full), it evolves straight away. ' +
           'Otherwise, click the earlier form on your board (it glows purple), or click "Play at full cost" to summon it normally. ' +
           `You pay only the difference: ${DRAKE.cost - YOUNG_DRAKE.cost} mana for ${DRAKE.name}, not ${DRAKE.cost}.`,
         useful: 'Get a big creature out a turn or two early.',
