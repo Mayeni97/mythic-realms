@@ -1,0 +1,41 @@
+# Runs the fuzz tester (npm run fuzz) for 100,000 matches once a week, and uploads its report.
+#   Weekly (Sunday 04:00 UTC) and manual runs. Each week owns its own block of
+#   100,000 seeds (weeks since 1 Jan 1970 times 100,000), so no two weeks play
+#   the same matches. The starting seed is in the report, so any failure can be replayed.
+# Any failed match makes the script exit with 1, which turns the check red.
+name: Fuzz
+
+on:
+  schedule:
+    - cron: '0 4 * * 0'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  fuzz:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+          cache: npm
+      - run: npm ci
+
+      - name: Fuzz 100,000 matches (seed from the week)
+        run: npm run fuzz -- --games 100000 --seed $(( $(date -u +%s) / 604800 * 100000 ))
+
+      - name: Show the report on the run page
+        if: always()
+        run: cat reports/fuzz.md >> "$GITHUB_STEP_SUMMARY" || true
+
+      - name: Upload the report and any failures
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: fuzz-report
+          path: reports/
+          if-no-files-found: warn
