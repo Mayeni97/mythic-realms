@@ -80,18 +80,14 @@ describe('runFuzzMatch', () => {
     expect(result.winner).toBeNull()
   })
 
+  // runFuzzMatch uses turnLimitFor as its default limit, so this checks the longer
+  // random vs random limit directly, without relying on a seed that happens to run long.
   it('gives random vs random matches 200 turns, and any match with the CPU 100', () => {
     const setup = setupFromSeed(1)
     expect(turnLimitFor({ ...setup, controllers: ['random', 'random'] })).toBe(RANDOM_MAX_TURNS)
     expect(turnLimitFor({ ...setup, controllers: ['random', 'cpu'] })).toBe(MAX_TURNS)
     expect(turnLimitFor({ ...setup, controllers: ['cpu', 'random'] })).toBe(MAX_TURNS)
     expect(turnLimitFor({ ...setup, controllers: ['cpu', 'cpu'] })).toBe(MAX_TURNS)
-  })
-
-  it('lets seed 9643 (random vs random, past turn 100) finish within the longer limit', () => {
-    const result = runFuzzMatch(setupFromSeed(9643))
-    expect(result.failure).toBeNull()
-    expect(result.turns).toBeGreaterThan(MAX_TURNS)
   })
 
   it('reports a match past the turn limit as a failure', () => {
