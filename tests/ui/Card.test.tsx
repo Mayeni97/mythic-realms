@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-// Component tests for the Card: it shows the right name, cost and stats.
+// Component tests for the Card: it shows the right name, cost and stats,
+// and the compact board layout shows only the name, art and stats.
 
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -88,5 +89,23 @@ describe('Card', () => {
     expect(container.querySelector('.card-type')!.textContent).toBe('Trap')
     expect(screen.getByText('When an enemy attacks: cancel the attack.')).toBeTruthy()
     expect(screen.getByText('When an enemy attacks: deal 3 damage to the attacker.')).toBeTruthy()
+  })
+
+  it('shows only the name, art and stats when compact, with the full text in the tooltip', () => {
+    const { container } = render(<Card compact card={drake} hp={2} attack={5} defense={1} />)
+    const card = screen.getByLabelText(drake.name)
+
+    expect(card.className).toContain('compact')
+    expect(screen.getByText(drake.name)).toBeTruthy()
+    expect(screen.getByLabelText('HP').textContent).toContain('2')
+    expect(screen.getByLabelText('ATK').textContent).toContain('5')
+    expect(screen.getByLabelText('DEF').textContent).toContain('1')
+    // No cost, text box or type line on the board.
+    expect(screen.queryByLabelText('Mana cost')).toBeNull()
+    expect(container.querySelector('.card-text')).toBeNull()
+    expect(container.querySelector('.card-type')).toBeNull()
+    // Hovering still shows the name and the type line.
+    expect(card.title).toContain(drake.name)
+    expect(card.title).toContain(`creature · ${drake.family}`)
   })
 })

@@ -1,5 +1,7 @@
-// One player's half of the board. The top side is drawn mirrored, so both
-// creature rows sit next to the middle bar.
+// One player's half of the board, plus their avatar. Each half is a single row:
+// traps and environment on the left, compact creatures in the middle, deck and
+// graveyard on the right. The avatar (with HP as a large number under it) sits
+// centred above the CPU's half and below yours, so the two halves meet in the middle.
 // Trap slots: the owner's traps are face down with a Peek button; the enemy's
 // traps are only card backs, and nothing about the card is put on the page.
 // Graveyard: always face down. Your own pile can be clicked to look through it;
@@ -17,7 +19,7 @@ import { describeAura, describeEffect } from './effectText'
 export interface PlayerSideProps {
   player: PlayerState
   label: string
-  /** 'top' is mirrored: stats row on the outside, creatures toward the middle. */
+  /** 'top' puts the avatar above the board row, 'bottom' below it. */
   position: 'top' | 'bottom'
   isActive: boolean
   maxCreatures: number
@@ -106,62 +108,72 @@ export function PlayerSide(props: PlayerSideProps) {
   // Colours for now; environment.card.backgroundImage is for later art.
   const arena = environment ? `env-${environment.card.element.toLowerCase()}` : 'env-none'
 
+  const avatar = (
+    <div
+      className={infoClasses.filter(Boolean).join(' ')}
+      {...clickableProps(props.onPlayerClick)}
+      aria-label={`${label} stats`}
+    >
+      <div className="avatar" aria-hidden="true">
+        {label}
+      </div>
+      {/* Reads "❤️ HP 40" for screen readers and tests; the word HP is hidden on screen. */}
+      <span className="avatar-hp">
+        ❤️ <span className="visually-hidden">HP </span>
+        {player.hp}
+      </span>
+      <span className="avatar-mana">
+        💎 Mana {player.mana} · Reserve {player.manaReserve}
+      </span>
+    </div>
+  )
+
   return (
     <section className={`player-side side-${position} ${arena}`} aria-label={label}>
-      <div className="side-row support-row">
-        <div
-          className={infoClasses.filter(Boolean).join(' ')}
-          {...clickableProps(props.onPlayerClick)}
-          aria-label={`${label} stats`}
-        >
-          <strong>{label}</strong>
-          <span>❤️ HP {player.hp}</span>
-          <span>
-            💎 Mana {player.mana} · Reserve {player.manaReserve}
-          </span>
-        </div>
-        <div className="slot-group">
-          {trapSlots.map((trap, i) => {
-            if (trap && props.ownSide) return <OwnTrap key={trap.uid} trap={trap} />
-            if (trap) {
-              // The enemy's trap: only its back. Its name and effects never reach the page.
-              return (
-                <div key={trap.uid} className="slot trap-slot filled">
-                  <div className="card-back" aria-label="Face down trap" />
-                </div>
-              )
-            }
-            // A trap that just fired is flipped face up in the first free slot for a moment.
-            if (props.revealedTrap && i === player.traps.length) {
-              return (
-                <div key="revealed" className="slot trap-slot filled" aria-label={`Revealed trap ${props.revealedTrap.name}`}>
-                  <div className="trap-popout revealed">
-                    <Card card={props.revealedTrap} />
+      {position === 'top' && avatar}
+      <div className="side-row">
+        <div className="support-group">
+          {environment ? (
+            <EnvironmentCard card={environment.card} label={label} />
+          ) : (
+            <div className="slot environment-slot">Environment</div>
+          )}
+          <div className="slot-group trap-group">
+            {trapSlots.map((trap, i) => {
+              if (trap && props.ownSide) return <OwnTrap key={trap.uid} trap={trap} />
+              if (trap) {
+                // The enemy's trap: only its back. Its name and effects never reach the page.
+                return (
+                  <div key={trap.uid} className="slot trap-slot filled">
+                    <div className="card-back" aria-label="Face down trap" />
                   </div>
+                )
+              }
+              // A trap that just fired is flipped face up in the first free slot for a moment.
+              if (props.revealedTrap && i === player.traps.length) {
+                return (
+                  <div key="revealed" className="slot trap-slot filled" aria-label={`Revealed trap ${props.revealedTrap.name}`}>
+                    <div className="trap-popout revealed">
+                      <Card card={props.revealedTrap} />
+                    </div>
+                  </div>
+                )
+              }
+              return (
+                <div key={`empty-${i}`} className="slot trap-slot">
+                  Trap
                 </div>
               )
-            }
-            return (
-              <div key={`empty-${i}`} className="slot trap-slot">
-                Trap
-              </div>
-            )
-          })}
+            })}
+          </div>
         </div>
-        {environment ? (
-          <EnvironmentCard card={environment.card} label={label} />
-        ) : (
-          <div className="slot environment-slot">Environment</div>
-        )}
-      </div>
 
-      <div className="side-row creature-row">
-        <Pile name="Deck" count={player.deck.length} />
-        <div className="slot-group">
+        <div className="slot-group creature-group">
           {creatureSlots.map((creature, i) =>
             creature ? (
               <div key={creature.uid} className="slot creature-slot filled">
                 <Card
+                  compact
                   card={creature.card}
                   hp={creature.currentHp}
                   defense={creature.currentDefense}
@@ -177,14 +189,19 @@ export function PlayerSide(props: PlayerSideProps) {
             ),
           )}
         </div>
-        <Pile name="Graveyard" count={player.graveyard.length} onClick={props.onGraveyardClick}>
-          {props.risingCard && (
-            <div className="revive-rise" aria-label={`Revived ${props.risingCard.name}`}>
-              <Card card={props.risingCard} />
-            </div>
-          )}
-        </Pile>
+
+        <div className="pile-group">
+          <Pile name="Deck" count={player.deck.length} />
+          <Pile name="Graveyard" count={player.graveyard.length} onClick={props.onGraveyardClick}>
+            {props.risingCard && (
+              <div className="revive-rise" aria-label={`Revived ${props.risingCard.name}`}>
+                <Card card={props.risingCard} />
+              </div>
+            )}
+          </Pile>
+        </div>
       </div>
+      {position === 'bottom' && avatar}
     </section>
   )
 }

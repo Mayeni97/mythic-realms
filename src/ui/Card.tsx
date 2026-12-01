@@ -2,6 +2,8 @@
 // It only displays data: whether a card can be clicked is decided by the caller.
 // Environment cards show their aura as one short line; a creature boosted by an
 // environment shows a small marker naming it.
+// Compact cards (creatures on the board) show only the name, art and markers,
+// and HP, ATK and DEF along the bottom. Their full text is in the hover tooltip.
 
 import { STARTER_CARDS, type Card as CardData, type Element } from '../engine'
 import { clickableProps } from './clickable'
@@ -43,6 +45,8 @@ export interface CardProps {
   upgradeCost?: number
   /** Name of the environment boosting this creature, shown as a small marker. */
   boostedBy?: string
+  /** Small board size: name, art and stats only, with the full text in the tooltip. */
+  compact?: boolean
   onClick?: () => void
 }
 
@@ -61,6 +65,7 @@ export function Card({
   evolveCost,
   upgradeCost,
   boostedBy,
+  compact = false,
   onClick,
 }: CardProps) {
   // Only creatures have a body with stats; spells and traps show none.
@@ -96,7 +101,78 @@ export function Card({
     // Guard gets a shield style border (see battle.css).
     card.keywords.includes('Guard') ? 'keyword-guard' : '',
     onClick ? 'clickable' : '',
+    compact ? 'compact' : '',
   ]
+
+  // Spells and traps have no HP, attack or defense, so they show no stats bar.
+  const stats = isCreature && (
+    <div className="card-stats">
+      <span className="stat stat-hp" aria-label="HP">
+        ❤️ {currentHp}
+      </span>
+      <span className={`stat stat-atk${currentAttack > (card.attack ?? 0) ? ' boosted' : ''}`} aria-label="ATK">
+        ⚔️ {currentAttack}
+      </span>
+      <span
+        className={`stat stat-def${defenseBroken ? ' cracked' : ''}`}
+        aria-label={defenseBroken ? 'DEF broken' : 'DEF'}
+      >
+        <span className="def-icon">🛡️</span> {currentDefense}
+      </span>
+    </div>
+  )
+
+  const art = (
+    <div className="card-art">
+      <span className="art-icon" aria-hidden="true">
+        {ELEMENT_ICONS[card.element]}
+      </span>
+      {card.keywords.includes('Flying') && (
+        <span className="flying-icon" role="img" aria-label="Flying" title="Flying">
+          🪽
+        </span>
+      )}
+      {!compact && card.evolvesFrom && <span className="evolution-tag">Evolves from {nameOf(card.evolvesFrom)}</span>}
+      {!compact && card.upgradesFrom && <span className="evolution-tag">Upgrades from {nameOf(card.upgradesFrom)}</span>}
+      {!compact && card.fusionOf.length === 2 && (
+        <span className="evolution-tag">Fusion of {card.fusionOf.map(nameOf).join(' + ')}</span>
+      )}
+      {boostedBy && (
+        <span className="boost-marker" role="img" aria-label={`Boosted by ${boostedBy}`} title={`Boosted by ${boostedBy}`}>
+          ✨
+        </span>
+      )}
+      {equipment.length > 0 && (
+        <span className="equipment-tags" aria-label="Equipment">
+          {equipment.map((name, i) => (
+            <span key={i} className="equipment-tag">
+              {name}
+            </span>
+          ))}
+        </span>
+      )}
+    </div>
+  )
+
+  if (compact) {
+    // The board version: name on top, art in the middle, stats along the bottom.
+    // Hovering shows the name, type line and full ability text.
+    const tooltip = [card.name, typeLine, abilityText].filter(Boolean).join('\n')
+    return (
+      <article
+        className={classes.filter(Boolean).join(' ')}
+        aria-label={card.name}
+        title={tooltip}
+        {...clickableProps(onClick)}
+      >
+        <header className="card-top">
+          <span className="card-name">{card.name}</span>
+        </header>
+        {art}
+        {stats}
+      </article>
+    )
+  }
 
   return (
     <article
@@ -129,53 +205,9 @@ export function Card({
         )}
       </header>
 
-      {/* Spells and traps have no HP, attack or defense, so they show no stats bar. */}
-      {isCreature && (
-        <div className="card-stats">
-          <span className="stat stat-hp" aria-label="HP">
-            ❤️ {currentHp}
-          </span>
-          <span className={`stat stat-atk${currentAttack > (card.attack ?? 0) ? ' boosted' : ''}`} aria-label="ATK">
-            ⚔️ {currentAttack}
-          </span>
-          <span
-            className={`stat stat-def${defenseBroken ? ' cracked' : ''}`}
-            aria-label={defenseBroken ? 'DEF broken' : 'DEF'}
-          >
-            <span className="def-icon">🛡️</span> {currentDefense}
-          </span>
-        </div>
-      )}
+      {stats}
 
-      <div className="card-art">
-        <span className="art-icon" aria-hidden="true">
-          {ELEMENT_ICONS[card.element]}
-        </span>
-        {card.keywords.includes('Flying') && (
-          <span className="flying-icon" role="img" aria-label="Flying" title="Flying">
-            🪽
-          </span>
-        )}
-        {card.evolvesFrom && <span className="evolution-tag">Evolves from {nameOf(card.evolvesFrom)}</span>}
-        {card.upgradesFrom && <span className="evolution-tag">Upgrades from {nameOf(card.upgradesFrom)}</span>}
-        {card.fusionOf.length === 2 && (
-          <span className="evolution-tag">Fusion of {card.fusionOf.map(nameOf).join(' + ')}</span>
-        )}
-        {boostedBy && (
-          <span className="boost-marker" role="img" aria-label={`Boosted by ${boostedBy}`} title={`Boosted by ${boostedBy}`}>
-            ✨
-          </span>
-        )}
-        {equipment.length > 0 && (
-          <span className="equipment-tags" aria-label="Equipment">
-            {equipment.map((name, i) => (
-              <span key={i} className="equipment-tag">
-                {name}
-              </span>
-            ))}
-          </span>
-        )}
-      </div>
+      {art}
 
       <p className="card-text" title={abilityText || undefined}>
         {card.keywords.length > 0 && <strong>{card.keywords.join(', ')}. </strong>}
