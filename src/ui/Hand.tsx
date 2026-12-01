@@ -3,7 +3,11 @@
 // asks the engine, so its reason (for example "not enough mana") is shown.
 // An evolved card that can evolve a creature on the board shows its discounted cost,
 // and so does an environment that can upgrade the one in your slot.
+// The hand is always one row. The card count goes to the CSS as --count: once
+// the cards no longer fit side by side they overlap, and the card under the
+// mouse or keyboard focus lifts to the front (see battle.css).
 
+import type { CSSProperties } from 'react'
 import type { CardInstance } from '../engine'
 import { Card } from './Card'
 
@@ -22,7 +26,7 @@ export interface HandProps {
 
 export function Hand({ cards, playableUids, evolveCosts, upgradeCosts, selectedUid, onPlay }: HandProps) {
   return (
-    <section className="hand" aria-label="Hand">
+    <section className="hand" aria-label="Hand" style={{ '--count': cards.length } as CSSProperties}>
       {cards.map((instance) => {
         const playable = playableUids.has(instance.uid)
         const highlight = instance.uid === selectedUid ? 'selected' : playable ? 'ready' : 'none'

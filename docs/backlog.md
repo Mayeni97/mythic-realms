@@ -3,6 +3,7 @@
 Ideas to look at once the basic building blocks are done (after Milestone F). Not scheduled.
 
 ## Gameplay
+- [ ] Deck-out fatigue. The engine currently does nothing on an empty deck, so a match can stall. Add fatigue damage of 1, then 2, then 3, growing each draw. Update the How to play guide and its drift test in the same PR.
 - [ ] Three stage evolution lines, for example Elder Fire Drake.
 - [ ] Card generator (later): suggests new cards within the power budget, the simulator scores them, and I approve the good ones before they are added.
 - Compact cards on the board: art plus HP, ATK and DEF only. Hovering or tapping a card fades in a large, see-through preview over the side of the board; it fades out when you move away.
@@ -23,7 +24,7 @@ Ideas to look at once the basic building blocks are done (after Milestone F). No
 - [ ] Choose which slot a creature goes in, instead of the first empty slot.
 - [ ] Match history panel: a scrollable list of every move and effect from both players, grouped by turn, newest at the bottom. Keep the full history in the match state instead of clearing the log each action.
 - [ ] Your own set traps show face up on your side with a small "Set" tag, instead of face down with a Peek button. CPU traps stay as card backs.
-- [ ] Battle screen fit: in a window 800 pixels tall, the hand runs past the bottom of the window, and the Seed label in the bottom-right corner overlaps the rightmost hand card. Fix in battle screen v2.
+- [x] Battle screen fit: in a window 800 pixels tall, the hand runs past the bottom of the window, and the Seed label in the bottom-right corner overlaps the rightmost hand card. Fix in battle screen v2.
 
 
 ## Visuals

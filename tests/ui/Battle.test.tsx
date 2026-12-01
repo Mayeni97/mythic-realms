@@ -14,7 +14,8 @@ afterEach(cleanup)
 // These tests are about the board, so act like a returning visitor: no How to Play popup.
 beforeEach(markGuideSeen)
 
-/** The two locked parts of the board (CPU side + turn bar, and the player's side + hand). */
+/** The three locked parts of the board: the CPU's side, the middle bar's message and
+ *  choice line, and the player's side with the hand and End turn. */
 function boardParts(container: HTMLElement): Element[] {
   return Array.from(container.querySelectorAll('.board'))
 }
@@ -137,7 +138,43 @@ describe('Battle', () => {
     await waitFor(() => expect(log.textContent).not.toBe(''))
 
     expect(log.closest('[inert]')).toBeNull()
-    expect(boardParts(container)).toHaveLength(2)
+    expect(boardParts(container)).toHaveLength(3)
+  })
+
+  it('keeps every control in the v2 layout', () => {
+    const { container } = render(<Battle cpuDelayMs={0} />)
+
+    // End turn sits next to the hand in the bottom-right corner, inside the locked board.
+    const endTurn = screen.getByRole('button', { name: 'End turn' })
+    expect(endTurn.closest('.end-turn-area')).toBeTruthy()
+    expect(endTurn.closest('.board')).toBe(container.querySelector('.board-bottom'))
+    expect(container.querySelector('.hand-row')!.contains(screen.getByLabelText('Hand'))).toBe(true)
+
+    // The middle bar holds the turn, the battle log and the message line.
+    const middle = container.querySelector('.middle-bar')!
+    expect(within(middle as HTMLElement).getByLabelText('Active player')).toBeTruthy()
+    expect(middle.contains(screen.getByRole('log', { name: 'Battle log' }))).toBe(true)
+    expect(middle.contains(screen.getByRole('status'))).toBe(true)
+
+    // The corner controls are all still there.
+    expect(screen.getByLabelText('Match seed')).toBeTruthy()
+    expect(screen.getByLabelText('Game version')).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Report a bug' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Graveyard (0)' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'How to play' })).toBeTruthy()
+
+    // Each avatar shows its HP.
+    expect(screen.getByLabelText('Player stats').textContent).toContain('HP 40')
+    expect(screen.getByLabelText('CPU stats').textContent).toContain('HP 40')
+  })
+
+  it('shows creatures on the board as compact cards', () => {
+    const state = newBattle(1)
+    placeCreature(state, 0, TEST_WALL)
+    render(<Battle newMatch={() => state} cpuDelayMs={0} />)
+
+    const onBoard = screen.getAllByLabelText(TEST_WALL.name).find((el) => el.closest('.creature-slot'))!
+    expect(onBoard.className).toContain('compact')
   })
 })
 

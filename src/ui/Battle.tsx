@@ -43,7 +43,7 @@ import { newBattle, randomSeed, seedFromAddress } from './matchSetup'
 import { ReleaseNote } from './ReleaseNote'
 import { PlayerSide } from './PlayerSide'
 import { TrapChoice } from './TrapChoice'
-import { TurnBar } from './TurnBar'
+import { EndTurnButton, TurnBar } from './TurnBar'
 import { VictoryScreen } from './VictoryScreen'
 import './battle.css'
 
@@ -594,48 +594,56 @@ export function Battle({
 
   return (
     <main className="battle">
-      {/* Both board parts are locked during the CPU's turn, during a trap choice
-          and under every popup: no clicks, no Tab. The battle log sits between them, outside the
+      {/* Layout, top to bottom: CPU avatar and half, the middle bar, your half and
+          avatar, then your hand with End turn in the bottom-right corner.
+          The board parts are locked during the CPU's turn, during a trap choice
+          and under every popup: no clicks, no Tab. The battle log sits outside the
           lock, so screen readers can still announce each move and effect. */}
-      <div className="board" inert={locked}>
+      <div className="board board-top" inert={locked}>
         {renderSide(CPU, 'top')}
-        <TurnBar
-          turn={state.turn}
-          activeLabel={PLAYER_LABELS[state.activePlayer]}
-          onEndTurn={() => run({ type: 'endTurn' })}
-          endTurnRef={endTurnRef}
-        />
       </div>
 
-      <div className="battle-log" role="log" aria-label="Battle log">
-        {battleLog.map((line, i) => (
-          <div key={i}>{line}</div>
-        ))}
-      </div>
+      {/* Fixed height, so messages and the full cost button never move the board. */}
+      <div className="middle-bar">
+        <TurnBar turn={state.turn} activeLabel={PLAYER_LABELS[state.activePlayer]} />
 
-      <div className="board" inert={locked}>
-        {renderSide(HUMAN, 'bottom')}
-
-        <div className="message-bar" role="status">
-          {message}
+        <div className="battle-log" role="log" aria-label="Battle log">
+          {battleLog.map((line, i) => (
+            <div key={i}>{line}</div>
+          ))}
         </div>
 
-        {fullCostCard && (
-          <div className="choice-bar">
-            <button type="button" onClick={() => run({ type: 'summon', cardUid: fullCostCard.uid })}>
-              Play at full cost ({fullCostCard.card.cost})
-            </button>
+        <div className="board middle-controls" inert={locked}>
+          <div className="message-bar" role="status">
+            {message}
           </div>
-        )}
 
-        <Hand
-          cards={state.players[HUMAN].hand}
-          playableUids={playableUids}
-          evolveCosts={evolveCosts}
-          upgradeCosts={upgradeCosts}
-          selectedUid={evolveCardUid ?? equipCardUid ?? fuse?.cardUid ?? null}
-          onPlay={handleHandClick}
-        />
+          {fullCostCard && (
+            <div className="choice-bar">
+              <button type="button" onClick={() => run({ type: 'summon', cardUid: fullCostCard.uid })}>
+                Play at full cost ({fullCostCard.card.cost})
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+
+      <div className="board board-bottom" inert={locked}>
+        {renderSide(HUMAN, 'bottom')}
+
+        <div className="hand-row">
+          <Hand
+            cards={state.players[HUMAN].hand}
+            playableUids={playableUids}
+            evolveCosts={evolveCosts}
+            upgradeCosts={upgradeCosts}
+            selectedUid={evolveCardUid ?? equipCardUid ?? fuse?.cardUid ?? null}
+            onPlay={handleHandClick}
+          />
+          <div className="end-turn-area">
+            <EndTurnButton onEndTurn={() => run({ type: 'endTurn' })} endTurnRef={endTurnRef} />
+          </div>
+        </div>
       </div>
 
       {/* Shown so a match can be replayed by opening the page with ?seed=<this number>. */}

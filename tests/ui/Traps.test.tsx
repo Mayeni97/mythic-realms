@@ -94,7 +94,7 @@ describe('your trap choice', () => {
     expect(dialog()).toBeNull()
     expect(log()).toContain(`Your trap ${GALE_SNARE.name} cancelled CPU's attack`)
     expect(screen.getByLabelText(`Revealed trap ${GALE_SNARE.name}`)).toBeTruthy()
-    expect(within(screen.getByLabelText('Player stats')).getByText(`❤️ HP ${state.players[0].hp}`)).toBeTruthy()
+    expect(screen.getByLabelText('Player stats').textContent).toContain(`HP ${state.players[0].hp}`)
     // With nothing else to do, the CPU ends its turn.
     await waitFor(() => expect(screen.getByLabelText('Active player').textContent).toBe("Player's turn"))
   })
